@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ordered vs Unordered Batch Inserts: Making Telegraf&#x27;s MongoDB Output Skip Bad Documents | Samarth Yadav</title>
+<meta name="description" content="MongoDB&#x27;s ordered bulk semantics stop a batch at the first failure. A single opt-in option lets metrics keep flowing, and the test has to prove the error still surfaces.">
+<meta property="og:title" content="Ordered vs Unordered Batch Inserts: Making Telegraf&#x27;s MongoDB Output Skip Bad Documents">
+<meta property="og:description" content="MongoDB&#x27;s ordered bulk semantics stop a batch at the first failure. A single opt-in option lets metrics keep flowing, and the test has to prove the error still surfaces.">
+<meta property="og:type" content="article">
+<link rel="canonical" href="https://samarthyadavv.github.io/writing/mongodb-unordered-batch-telegraf/">
+<meta name="theme-color" content="#0b1418">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,400;6..96,500&family=Sora:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#050607;--panel:rgba(255,255,255,.035);--line:rgba(255,255,255,.12);--fg:#f3f1ea;--muted:#b7c0c2;--gold:#d8b36e;
+--disp:"Bodoni Moda","Playfair Display",Didot,serif;--sans:Sora,system-ui,-apple-system,"Segoe UI",sans-serif;--mono:ui-monospace,SFMono-Regular,Menlo,monospace}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--sans);background:var(--bg);color:var(--fg);line-height:1.75;font-size:16px;-webkit-font-smoothing:antialiased}
+main{max-width:760px;margin:0 auto;padding:32px 24px 96px}
+a{color:var(--fg);text-decoration:none;border-bottom:1px solid var(--gold)}
+a:hover{color:var(--gold)}
+.back{font-size:12px;letter-spacing:.28em;text-transform:uppercase;color:var(--gold);border:0}
+h1{font-family:var(--disp);font-weight:400;font-size:clamp(32px,6vw,54px);line-height:1.12;margin-top:48px}
+.by{color:var(--gold);font-size:13px;letter-spacing:.08em;margin-top:18px;margin-bottom:40px}
+h2{font-family:var(--disp);font-weight:400;font-size:clamp(25px,4vw,33px);line-height:1.2;margin:56px 0 18px}
+p{color:var(--muted);margin:18px 0}
+strong{color:var(--fg);font-weight:500}
+code{overflow-wrap:anywhere;font-family:var(--mono);font-size:.86em;background:rgba(255,255,255,.07);padding:1px 6px;border-radius:5px}
+pre{overflow-x:auto;border:1px solid var(--line);border-radius:14px;background:var(--panel);padding:18px 20px;margin:22px 0;font-size:14px;line-height:1.6}
+pre code{overflow-wrap:normal;background:none;padding:0;font-size:inherit}
+figure{margin:32px 0;border:1px solid var(--line);border-radius:18px;background:var(--panel);padding:18px 14px 12px}
+figure svg{display:block;width:100%;height:auto}
+figcaption{color:var(--muted);font-size:13.5px;line-height:1.6;margin-top:10px;padding:0 6px}
+.tw{overflow-x:auto;margin:22px 0}
+table{width:100%;border-collapse:collapse;font-size:14.5px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line)}
+th{color:var(--gold);font-weight:500}
+td{color:var(--muted)}
+@media(max-width:480px){pre{font-size:12px;padding:14px}}
+</style>
+</head>
+<body>
+<main>
+<a class="back" href="/#writing">← All writing</a>
+<article>
+<h1>Ordered vs Unordered Batch Inserts: Making Telegraf's MongoDB Output Skip Bad Documents</h1>
+<p class="by">Samarth Yadav · <time datetime="2026-12-15">15 December 2026</time></p>
+<p>A metrics pipeline wants two things that pull against each other: don't lose data, and don't hide failures. In Telegraf's MongoDB output, batch writes used MongoDB's default of <strong>ordered</strong> inserts, so one rejected document ended the whole batch. I added an opt-in alternative in <a href="https://github.com/influxdata/telegraf/commit/06a9377fe93d886c809a4e520c9c41d116e47c9e">#20255</a>, closing issue #20199.</p>
+<h2>What ordered means</h2>
+<p>With <code>write_batch = true</code>, the plugin groups metrics by collection and sends each group with a single <code>InsertMany</code>. By default that call is ordered: MongoDB inserts documents in sequence and stops at the first error. Everything after the failing document is never attempted.</p>
+<p>For metrics, that is often the wrong trade. One duplicate <code>_id</code> or one document violating a collection rule makes every later, perfectly good metric in the batch disappear along with it.</p>
+<figure><svg viewBox="0 0 680 200" role="img" aria-label="An illustrative three-document batch under ordered and unordered inserts" xmlns="http://www.w3.org/2000/svg"><title>An illustrative three-document batch under ordered and unordered inserts</title><style>text{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px;fill:#f3f1ea}.m{fill:#b7c0c2}.g{fill:#d8b36e}.s{font-size:11.5px}.b{font-weight:600}</style><defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#b7c0c2"/></marker></defs><text x="10" y="38" class="g" text-anchor="start">ordered (default)</text><rect x="10" y="50" width="130" height="44" rx="8" fill="rgba(255,255,255,.03)" stroke="#4ADE80"/><text x="75" y="70" class="b" text-anchor="middle">doc 1</text><text x="75" y="86" class="m s" text-anchor="middle">inserted</text><line x1="142" y1="72" x2="157" y2="72" stroke="#b7c0c2" stroke-width="1.5" marker-end="url(#ar)"/><rect x="160" y="50" width="130" height="44" rx="8" fill="rgba(255,255,255,.03)" stroke="#F87171"/><text x="225" y="70" class="b" text-anchor="middle">doc 2</text><text x="225" y="86" class="m s" text-anchor="middle">rejected</text><line x1="292" y1="72" x2="307" y2="72" stroke="#b7c0c2" stroke-width="1.5" marker-end="url(#ar)"/><rect x="310" y="50" width="130" height="44" rx="8" fill="rgba(255,255,255,.03)" stroke="#b7c0c2" stroke-dasharray="5 4"/><text x="375" y="70" class="b" text-anchor="middle">doc 3</text><text x="375" y="86" class="m s" text-anchor="middle">never attempted</text><line x1="470" y1="72" x2="500" y2="72" stroke="#b7c0c2" stroke-width="1.5" marker-end="url(#ar)"/><rect x="505" y="50" width="160" height="44" rx="8" fill="rgba(255,255,255,.04)" stroke="#d8b36e"/><text x="585" y="70" class="m s" text-anchor="middle">Write returns</text><text x="585" y="86" class="g" text-anchor="middle">an error</text><text x="10" y="128" class="g" text-anchor="start">unordered</text><rect x="10" y="140" width="130" height="44" rx="8" fill="rgba(255,255,255,.03)" stroke="#4ADE80"/><text x="75" y="160" class="b" text-anchor="middle">doc 1</text><text x="75" y="176" class="m s" text-anchor="middle">inserted</text><line x1="142" y1="162" x2="157" y2="162" stroke="#b7c0c2" stroke-width="1.5" marker-end="url(#ar)"/><rect x="160" y="140" width="130" height="44" rx="8" fill="rgba(255,255,255,.03)" stroke="#F87171"/><text x="225" y="160" class="b" text-anchor="middle">doc 2</text><text x="225" y="176" class="m s" text-anchor="middle">rejected</text><line x1="292" y1="162" x2="307" y2="162" stroke="#b7c0c2" stroke-width="1.5" marker-end="url(#ar)"/><rect x="310" y="140" width="130" height="44" rx="8" fill="rgba(255,255,255,.03)" stroke="#4ADE80"/><text x="375" y="160" class="b" text-anchor="middle">doc 3</text><text x="375" y="176" class="m s" text-anchor="middle">inserted</text><line x1="470" y1="162" x2="500" y2="162" stroke="#b7c0c2" stroke-width="1.5" marker-end="url(#ar)"/><rect x="505" y="140" width="160" height="44" rx="8" fill="rgba(255,255,255,.04)" stroke="#d8b36e"/><text x="585" y="160" class="m s" text-anchor="middle">Write returns</text><text x="585" y="176" class="g" text-anchor="middle">an error</text></svg><figcaption>The same illustrative batch under both modes. Unordered attempts every document, and the call still returns an error.</figcaption></figure>
+
+<h2>The change</h2>
+<p>The whole behavioural change is one line:</p>
+<pre><code class="language-go">if _, err := collection.InsertMany(ctx, batch,
+    options.InsertMany().SetOrdered(!s.WriteBatchUnordered)); err != nil {
+    return fmt.Errorf(&quot;inserting metrics into collection %q failed: %w&quot;, name, err)
+}
+</code></pre>
+<p>The option is <code>write_batch_unordered</code>, default <code>false</code>, so <code>SetOrdered(true)</code> is exactly what the code did implicitly before. It sits next to <code>write_batch</code> in the sample config and README, and it only matters when batch writes are on.</p>
+<h2>Why it's opt-in</h2>
+<p>After review I made it opt-in so default behaviour stays unchanged. There is a good reason beyond caution.</p>
+<p>Ordered writes give a guarantee users may depend on: if a write fails, nothing after the failure was stored. A deployment that retries failed batches can lean on that to avoid reprocessing. Flipping the default would silently weaken a guarantee for every existing user to fix a problem some of them don't have.</p>
+<h2>The error must still surface</h2>
+<p>The tempting but wrong design is "unordered means ignore errors". It doesn't. The plugin still returns the error from <code>Write</code>, so Telegraf sees a failed write and its normal error handling and logging apply. What changes is only how much of the batch got stored before that error: all of the writable documents instead of a prefix.</p>
+<p>That has a consequence worth stating plainly. Because successful documents are already stored when the error comes back, a caller that retries the <em>whole</em> batch may attempt them again. Whether that is harmless depends on the data: documents with unique keys will hit duplicate errors again, while documents without unique constraints could be stored twice. Users enabling this option should know their collections' constraints. I documented the option's purpose but did not trace Telegraf's retry path end to end, so treat that interaction as something to verify for your own setup.</p>
+<h2>Testing the claim, not the call</h2>
+<p>A unit test that asserts <code>SetOrdered(false)</code> was passed would test the implementation, not the behaviour. The test I wrote runs against a real MongoDB container:</p>
+<pre><code class="language-go">// Seed a regular collection so MongoDB enforces uniqueness of _id.
+_, err = collection.InsertOne(ctx, bson.M{&quot;_id&quot;: &quot;duplicate&quot;})
+
+err = plugin.Write([]telegraf.Metric{
+    metric.New(&quot;metrics&quot;, nil, map[string]any{&quot;_id&quot;: &quot;duplicate&quot;}, time.Now()),
+    metric.New(&quot;metrics&quot;, nil, map[string]any{&quot;_id&quot;: &quot;valid&quot;}, time.Now()),
+})
+require.True(t, mongo.IsDuplicateKeyError(err), &quot;got %v&quot;, err)
+require.NoError(t, collection.FindOne(ctx, bson.M{&quot;_id&quot;: &quot;valid&quot;}).Err())
+</code></pre>
+<p>It asserts both halves of the contract: the duplicate-key error is returned, and the later valid document exists. In an ordered batch the second assertion would fail, so the test distinguishes the modes. The comment about seeding matters too: The plugin creates time series collections for metrics, so the test seeds a regular collection to get a deterministic duplicate-key failure. I ran it against a local MongoDB 8.0.16.</p>
+<p>It follows the repository's integration-test convention and is skipped in short mode.</p>
+<h2>Trade-offs</h2>
+<p><strong>Partial success is harder to reason about.</strong> Ordered failure leaves a clean prefix; unordered leaves a scattered set. For analytics that is fine. For anything that assumes arrival order within a batch, it isn't.</p>
+<p><strong>One option, one meaning.</strong> I kept it to a single boolean instead of exposing MongoDB's full <code>InsertMany</code> options. Fewer knobs means fewer combinations to test and document.</p>
+<h2>Limitation</h2>
+<p>The plugin returns a single wrapped error for the batch, so it doesn't report <em>which</em> documents failed or how many. MongoDB's bulk error carries that detail, and surfacing a count in the log would make the option much easier to operate. It is a reasonable next step, but it changes error output users may parse, so it deserves its own change.</p>
+</article>
+</main>
+</body>
+</html>

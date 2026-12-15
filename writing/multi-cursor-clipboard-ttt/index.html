@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Multi-Cursor Copy, Cut and Paste: Editing Bottom to Top | Samarth Yadav</title>
+<meta name="description" content="How a terminal editor can give every cursor its own clipboard piece: merge overlaps first, distribute by line count, and apply edits in an order that keeps positions valid.">
+<meta property="og:title" content="Multi-Cursor Copy, Cut and Paste: Editing Bottom to Top">
+<meta property="og:description" content="How a terminal editor can give every cursor its own clipboard piece: merge overlaps first, distribute by line count, and apply edits in an order that keeps positions valid.">
+<meta property="og:type" content="article">
+<link rel="canonical" href="https://samarthyadavv.github.io/writing/multi-cursor-clipboard-ttt/">
+<meta name="theme-color" content="#0b1418">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,400;6..96,500&family=Sora:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#050607;--panel:rgba(255,255,255,.035);--line:rgba(255,255,255,.12);--fg:#f3f1ea;--muted:#b7c0c2;--gold:#d8b36e;
+--disp:"Bodoni Moda","Playfair Display",Didot,serif;--sans:Sora,system-ui,-apple-system,"Segoe UI",sans-serif;--mono:ui-monospace,SFMono-Regular,Menlo,monospace}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--sans);background:var(--bg);color:var(--fg);line-height:1.75;font-size:16px;-webkit-font-smoothing:antialiased}
+main{max-width:760px;margin:0 auto;padding:32px 24px 96px}
+a{color:var(--fg);text-decoration:none;border-bottom:1px solid var(--gold)}
+a:hover{color:var(--gold)}
+.back{font-size:12px;letter-spacing:.28em;text-transform:uppercase;color:var(--gold);border:0}
+h1{font-family:var(--disp);font-weight:400;font-size:clamp(32px,6vw,54px);line-height:1.12;margin-top:48px}
+.by{color:var(--gold);font-size:13px;letter-spacing:.08em;margin-top:18px;margin-bottom:40px}
+h2{font-family:var(--disp);font-weight:400;font-size:clamp(25px,4vw,33px);line-height:1.2;margin:56px 0 18px}
+p{color:var(--muted);margin:18px 0}
+strong{color:var(--fg);font-weight:500}
+code{overflow-wrap:anywhere;font-family:var(--mono);font-size:.86em;background:rgba(255,255,255,.07);padding:1px 6px;border-radius:5px}
+pre{overflow-x:auto;border:1px solid var(--line);border-radius:14px;background:var(--panel);padding:18px 20px;margin:22px 0;font-size:14px;line-height:1.6}
+pre code{overflow-wrap:normal;background:none;padding:0;font-size:inherit}
+figure{margin:32px 0;border:1px solid var(--line);border-radius:18px;background:var(--panel);padding:18px 14px 12px}
+figure svg{display:block;width:100%;height:auto}
+figcaption{color:var(--muted);font-size:13.5px;line-height:1.6;margin-top:10px;padding:0 6px}
+.tw{overflow-x:auto;margin:22px 0}
+table{width:100%;border-collapse:collapse;font-size:14.5px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line)}
+th{color:var(--gold);font-weight:500}
+td{color:var(--muted)}
+@media(max-width:480px){pre{font-size:12px;padding:14px}}
+</style>
+</head>
+<body>
+<main>
+<a class="back" href="/#writing">← All writing</a>
+<article>
+<h1>Multi-Cursor Copy, Cut and Paste: Editing Bottom to Top</h1>
+<p class="by">Samarth Yadav · <time datetime="2026-12-15">15 December 2026</time></p>
+<p>Multi-cursor editing makes one gesture affect many places, and the clipboard is where that illusion cracks. In the terminal editor ttt, copy, cut and paste ignored the extra cursors entirely (issue #918). My fix, <a href="https://github.com/eugenioenko/ttt/commit/e83e9fc22a30ba9b652227ca6b4f6d4363f80237">#1095</a>, is mostly three decisions about semantics and one about ordering.</p>
+<h2>Decision 1: normalise before anything else</h2>
+<p>Cursors can overlap. Two selections might cover the same word, or one might contain another. Copying from overlapping ranges would duplicate text, and deleting from them would delete twice.</p>
+<p>So every operation starts with <code>MergeSelections</code>. It converts each cursor to a <code>[start, end]</code> range, sorts by start position (longer range first on ties), and sweeps once, folding any range that overlaps the previous one into it. Two ranges that merely touch are merged only when at least one is a bare cursor with no selection. The primary cursor's identity and its selection direction survive the merge.</p>
+<p>If the merge actually removed cursors, the multi-cursor undo history is dropped, because it described cursors that no longer exist.</p>
+<h2>Decision 2: what each cursor copies</h2>
+<pre><code class="language-go">for _, cs := range e.Multi.Cursors {
+    if cs.Sel.Active {
+        pieces = append(pieces, cs.Sel.Text(e.Buf.Lines, cs.Line, cs.Col))
+    } else if cs.Line &gt;= 0 &amp;&amp; cs.Line &lt; len(e.Buf.Lines) {
+        pieces = append(pieces, e.Buf.Lines[cs.Line])
+    }
+}
+</code></pre>
+<p>A cursor with a selection contributes the selection. One without contributes its whole line, which matches single-cursor behaviour when nothing is selected. The pieces are joined with <code>\n</code> and put on the system clipboard as a single string.</p>
+<p>That choice has a consequence: the clipboard format is just text. No private multi-clip format means the content pastes sensibly into any other program, at the price of losing piece boundaries. Paste has to reconstruct them.</p>
+<h2>Decision 3: how paste distributes</h2>
+<pre><code class="language-go">func pastePieces(text string, n int) []string {
+    if n == 1 { return []string{text} }
+    parts := strings.Split(strings.TrimSuffix(text, &quot;\n&quot;), &quot;\n&quot;)
+    if len(parts) == n { return parts }
+    pieces := make([]string, n)
+    for i := range pieces { pieces[i] = text }
+    return pieces
+}
+</code></pre>
+<p>When the clipboard's line count equals the cursor count, line <em>i</em> goes to cursor <em>i</em>. Otherwise every cursor receives the full text. One trailing newline is trimmed first, so a copied full line (which carries a trailing <code>\n</code>) doesn't count as an extra empty line.</p>
+<figure><svg viewBox="0 0 680 262" role="img" aria-label="How paste distributes clipboard lines across cursors" xmlns="http://www.w3.org/2000/svg"><title>How paste distributes clipboard lines across cursors</title><style>text{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px;fill:#f3f1ea}.m{fill:#b7c0c2}.g{fill:#d8b36e}.s{font-size:11.5px}.b{font-weight:600}</style><defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#b7c0c2"/></marker></defs><text x="10" y="22" class="m s" text-anchor="start">clipboard</text><text x="250" y="22" class="m s" text-anchor="start">cursors</text><text x="430" y="22" class="m s" text-anchor="start">result</text><rect x="10" y="40" width="200" height="96" rx="8" fill="rgba(255,255,255,.04)" stroke="rgba(255,255,255,.28)"/><text x="24" y="66" class="" text-anchor="start">alpha</text><text x="24" y="94" class="" text-anchor="start">beta</text><text x="24" y="122" class="" text-anchor="start">gamma</text><text x="250" y="66" class="g" text-anchor="start">3 cursors</text><line x1="200" y1="62" x2="238" y2="62" stroke="#b7c0c2" stroke-width="1.5" marker-end="url(#ar)"/><rect x="430" y="40" width="230" height="96" rx="8" fill="rgba(255,255,255,.04)" stroke="#4ADE80"/><text x="444" y="66" class="" text-anchor="start">cursor 1 ← alpha</text><text x="444" y="94" class="" text-anchor="start">cursor 2 ← beta</text><text x="444" y="122" class="" text-anchor="start">cursor 3 ← gamma</text><text x="250" y="88" class="m s" text-anchor="start">3 lines = 3 cursors</text><rect x="10" y="170" width="200" height="68" rx="8" fill="rgba(255,255,255,.04)" stroke="rgba(255,255,255,.28)"/><text x="24" y="196" class="" text-anchor="start">alpha</text><text x="24" y="224" class="" text-anchor="start">beta</text><text x="250" y="196" class="g" text-anchor="start">3 cursors</text><line x1="200" y1="192" x2="238" y2="192" stroke="#b7c0c2" stroke-width="1.5" marker-end="url(#ar)"/><rect x="430" y="170" width="230" height="40" rx="8" fill="rgba(255,255,255,.04)" stroke="#d8b36e"/><text x="444" y="196" class="" text-anchor="start">each cursor ← alpha⏎beta</text><text x="250" y="218" class="m s" text-anchor="start">2 lines ≠ 3 cursors</text></svg><figcaption>Paste distributes by line count when it can, and repeats the whole text when it can't. Copy from three cursors, paste into three: round trip.</figcaption></figure>
+
+<p>This is a heuristic and it can surprise. Three cursors with a clipboard of two lines paste both lines at every cursor. The rule is predictable from the counts alone, with no guessing at intent from content.</p>
+<h2>Decision 4: edit bottom to top</h2>
+<p>Applying an edit shifts every position after it. If cursor 1 inserts first, cursors 2 and 3 are now wrong. The standard answer is to process from the last cursor to the first:</p>
+<pre><code class="language-go">// Work from bottom to top to avoid shifting later edit positions.
+for i := len(e.Multi.Cursors) - 1; i &gt;= 0; i-- {
+    ...
+}
+</code></pre>
+<figure><svg viewBox="0 0 680 196" role="img" aria-label="Processing cursors from the bottom of the file to the top" xmlns="http://www.w3.org/2000/svg"><title>Processing cursors from the bottom of the file to the top</title><style>text{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px;fill:#f3f1ea}.m{fill:#b7c0c2}.g{fill:#d8b36e}.s{font-size:11.5px}.b{font-weight:600}</style><defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#b7c0c2"/></marker></defs><text x="10" y="22" class="m s" text-anchor="start">buffer</text><rect x="60" y="40" width="220" height="34" rx="8" fill="rgba(255,255,255,.04)" stroke="rgba(255,255,255,.28)"/><text x="44" y="62" class="m s" text-anchor="end">1</text><text x="76" y="62" class="" text-anchor="start">foo = 1</text><rect x="102" y="46" width="2" height="22" fill="#d8b36e"/><rect x="60" y="84" width="220" height="34" rx="8" fill="rgba(255,255,255,.04)" stroke="rgba(255,255,255,.28)"/><text x="44" y="106" class="m s" text-anchor="end">2</text><text x="76" y="106" class="" text-anchor="start">foo = 2</text><rect x="102" y="90" width="2" height="22" fill="#d8b36e"/><rect x="60" y="128" width="220" height="34" rx="8" fill="rgba(255,255,255,.04)" stroke="rgba(255,255,255,.28)"/><text x="44" y="150" class="m s" text-anchor="end">3</text><text x="76" y="150" class="" text-anchor="start">foo = 3</text><rect x="102" y="134" width="2" height="22" fill="#d8b36e"/><text x="330" y="22" class="m s" text-anchor="start">edit order</text><circle cx="360" cy="57" r="14" fill="none" stroke="#d8b36e"/><text x="360" y="62" class="g" text-anchor="middle">1</text><text x="386" y="62" class="" text-anchor="start">edit cursor on line 3</text><line x1="360" y1="72" x2="360" y2="87" stroke="#b7c0c2" stroke-width="1.5" marker-end="url(#ar)"/><circle cx="360" cy="101" r="14" fill="none" stroke="#d8b36e"/><text x="360" y="106" class="g" text-anchor="middle">2</text><text x="386" y="106" class="" text-anchor="start">edit cursor on line 2</text><line x1="360" y1="116" x2="360" y2="131" stroke="#b7c0c2" stroke-width="1.5" marker-end="url(#ar)"/><circle cx="360" cy="145" r="14" fill="none" stroke="#d8b36e"/><text x="360" y="150" class="g" text-anchor="middle">3</text><text x="386" y="150" class="" text-anchor="start">edit cursor on line 1</text><text x="10" y="178" class="m s" text-anchor="start">edits below a cursor never move it, so lines above stay valid until their turn</text></svg><figcaption>Editing from the bottom keeps every not-yet-processed cursor's coordinates valid.</figcaption></figure>
+
+<p>It isn't free of bookkeeping. Positions already processed lie below the current edit and still move when a multi-line paste adds lines or an insertion lengthens a shared line. The code handles that explicitly with <code>shiftLaterCursors</code> and by adding the number of inserted lines to cursors beneath. Selections are deleted first, then text inserted, per cursor.</p>
+<p>Cut has its own wrinkle. Two cursors on the same line, neither with a selection, would each delete "their" line, so the second delete would remove the following line. <code>multiCut</code> keeps a <code>seenLines</code> set and drops duplicates before deleting. A test, <code>TestMultiCursorCutSameLineDoesNotDeleteNextLine</code>, exists for this case. Deleting the only line in the buffer replaces it with an empty string rather than leaving a buffer with no lines.</p>
+<h2>One undo step</h2>
+<p>Every sub-edit is collected as an <code>undo.EditCommand</code> and pushed as a single <code>BatchCommand</code> for cut. Paste follows the same collect-then-push pattern, and <code>TestMultiCursorPasteUndoRestoresOriginalText</code> checks that one undo restores the original text. A user who pasted into six places expects one undo, not six.</p>
+<p>After editing, the code refreshes folds and scrolls the viewport. An automated review caught that paste initially skipped that refresh, along with trailing-newline handling and overlapping selections. All three were fixed before merge.</p>
+<h2>Trade-offs I'd flag</h2>
+<p><strong>No structured clipboard.</strong> Joining with newlines loses information: a single selection that itself spans three lines is indistinguishable from three one-line pieces. The matching-count rule can therefore distribute a multi-line selection wrongly.</p>
+<p><strong>Merging is destructive.</strong> Overlapping cursors collapse permanently. The alternative is to keep them and reconcile later; collapsing makes every later step safe to reason about.</p>
+<h2>Limitation</h2>
+<p>Paste handles mismatched counts by repeating the text, but offers no way to say "distribute in reverse" or "skip empty pieces". Those would be new modes, each adding surface area that needs a reason to exist.</p>
+</article>
+</main>
+</body>
+</html>

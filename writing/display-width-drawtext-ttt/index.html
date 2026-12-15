@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Columns, Not Runes: Fixing Wide-Character Text Drawing in a Terminal UI | Samarth Yadav</title>
+<meta name="description" content="Two hand-rolled draw loops, two different unit errors, and one DrawText contract that gets display width right at the pane edge.">
+<meta property="og:title" content="Columns, Not Runes: Fixing Wide-Character Text Drawing in a Terminal UI">
+<meta property="og:description" content="Two hand-rolled draw loops, two different unit errors, and one DrawText contract that gets display width right at the pane edge.">
+<meta property="og:type" content="article">
+<link rel="canonical" href="https://samarthyadavv.github.io/writing/display-width-drawtext-ttt/">
+<meta name="theme-color" content="#0b1418">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,400;6..96,500&family=Sora:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#050607;--panel:rgba(255,255,255,.035);--line:rgba(255,255,255,.12);--fg:#f3f1ea;--muted:#b7c0c2;--gold:#d8b36e;
+--disp:"Bodoni Moda","Playfair Display",Didot,serif;--sans:Sora,system-ui,-apple-system,"Segoe UI",sans-serif;--mono:ui-monospace,SFMono-Regular,Menlo,monospace}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--sans);background:var(--bg);color:var(--fg);line-height:1.75;font-size:16px;-webkit-font-smoothing:antialiased}
+main{max-width:760px;margin:0 auto;padding:32px 24px 96px}
+a{color:var(--fg);text-decoration:none;border-bottom:1px solid var(--gold)}
+a:hover{color:var(--gold)}
+.back{font-size:12px;letter-spacing:.28em;text-transform:uppercase;color:var(--gold);border:0}
+h1{font-family:var(--disp);font-weight:400;font-size:clamp(32px,6vw,54px);line-height:1.12;margin-top:48px}
+.by{color:var(--gold);font-size:13px;letter-spacing:.08em;margin-top:18px;margin-bottom:40px}
+h2{font-family:var(--disp);font-weight:400;font-size:clamp(25px,4vw,33px);line-height:1.2;margin:56px 0 18px}
+p{color:var(--muted);margin:18px 0}
+strong{color:var(--fg);font-weight:500}
+code{overflow-wrap:anywhere;font-family:var(--mono);font-size:.86em;background:rgba(255,255,255,.07);padding:1px 6px;border-radius:5px}
+pre{overflow-x:auto;border:1px solid var(--line);border-radius:14px;background:var(--panel);padding:18px 20px;margin:22px 0;font-size:14px;line-height:1.6}
+pre code{overflow-wrap:normal;background:none;padding:0;font-size:inherit}
+figure{margin:32px 0;border:1px solid var(--line);border-radius:18px;background:var(--panel);padding:18px 14px 12px}
+figure svg{display:block;width:100%;height:auto}
+figcaption{color:var(--muted);font-size:13.5px;line-height:1.6;margin-top:10px;padding:0 6px}
+.tw{overflow-x:auto;margin:22px 0}
+table{width:100%;border-collapse:collapse;font-size:14.5px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line)}
+th{color:var(--gold);font-weight:500}
+td{color:var(--muted)}
+@media(max-width:480px){pre{font-size:12px;padding:14px}}
+</style>
+</head>
+<body>
+<main>
+<a class="back" href="/#writing">← All writing</a>
+<article>
+<h1>Columns, Not Runes: Fixing Wide-Character Text Drawing in a Terminal UI</h1>
+<p class="by">Samarth Yadav · <time datetime="2026-12-15">15 December 2026</time></p>
+<p>A terminal grid has one unit that matters when you draw: the <strong>display column</strong>. Go gives you two others for free, bytes and runes, and both are wrong for layout. I fixed two places in the editor ttt that mixed them up: the <a href="https://github.com/eugenioenko/ttt/commit/b623976dc375b760dc5b5d0734adeb442201519e">diff loading message</a> (#1831) and the <a href="https://github.com/eugenioenko/ttt/commit/48a06806e16c02391959504e62ffa99b6a297b6a">empty terminal panel message</a> (#1832). Each replaced a loop with a call to the surface's <code>DrawText</code>.</p>
+<h2>Two loops, two different bugs</h2>
+<p>The diff view's loading text was drawn like this:</p>
+<pre><code class="language-go">for i, ch := range i18n.Text(&quot;general.loadingDots&quot;) {
+    if i &lt; w {
+        surface.SetCell(i, 0, term.Cell{Ch: ch, Style: term.StyleDefault})
+    }
+}
+</code></pre>
+<p>In Go, the index of a <code>range</code> over a string is a <strong>byte offset</strong>. For ASCII that equals the column, which is why the loop looks right in English. For a two-byte rune like <code>é</code> (one column wide), reading the code, the next character is placed one cell too far and the clip test <code>i &lt; w</code> counts bytes instead of columns. Neither mistake shows up until a translation contains non-ASCII text.</p>
+<p>The terminal panel's empty message made the opposite mistake. It advanced <code>x++</code> once per rune:</p>
+<pre><code class="language-go">x := 1
+for _, ch := range msg {
+    if x &gt;= w { break }
+    surface.SetCell(x, 0, term.Cell{Ch: ch, Style: term.StyleMuted})
+    x++
+}
+</code></pre>
+<p>That is correct for one-column runes and wrong for fullwidth ones. A CJK glyph covers two columns, so the loop writes the next rune into a column the previous glyph already occupies. The repo's own test comment states the consequence: writing into the covered column makes the terminal swallow the following character (issue #434).</p>
+<figure><svg viewBox="0 0 680 240" role="img" aria-label="Three ways of drawing the string 가a나 in terminal columns" xmlns="http://www.w3.org/2000/svg"><title>Three ways of drawing the string 가a나 in terminal columns</title><style>text{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px;fill:#f3f1ea}.m{fill:#b7c0c2}.g{fill:#d8b36e}.s{font-size:11.5px}.b{font-weight:600}</style><defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#b7c0c2"/></marker></defs><text x="192.0" y="28" class="m s" text-anchor="middle">0</text><text x="236.0" y="28" class="m s" text-anchor="middle">1</text><text x="280.0" y="28" class="m s" text-anchor="middle">2</text><text x="324.0" y="28" class="m s" text-anchor="middle">3</text><text x="368.0" y="28" class="m s" text-anchor="middle">4</text><text x="412.0" y="28" class="m s" text-anchor="middle">5</text><text x="456.0" y="28" class="m s" text-anchor="middle">6</text><text x="8" y="28" class="m s" text-anchor="start">column</text><text x="8" y="84" class="m" text-anchor="start">one cell per rune</text><text x="8" y="144" class="m" text-anchor="start">DrawText</text><text x="8" y="204" class="m" text-anchor="start">DrawText, limit = 2</text><rect x="172" y="60" width="84" height="38" rx="6" fill="rgba(255,255,255,.05)" stroke="#d8b36e"/><text x="214.0" y="84" class="" text-anchor="middle">가</text><rect x="216" y="60" width="40" height="38" rx="6" fill="rgba(248,113,113,.18)" stroke="#F87171"/><text x="236.0" y="84" class="" text-anchor="middle">a</text><rect x="260" y="60" width="84" height="38" rx="6" fill="rgba(255,255,255,.05)" stroke="#d8b36e"/><text x="302.0" y="84" class="" text-anchor="middle">나</text><text x="410" y="84" class="s" style="fill:#F87171">a lands in 가's second column</text><rect x="172" y="120" width="84" height="38" rx="6" fill="rgba(255,255,255,.05)" stroke="#4ADE80"/><text x="214.0" y="144" class="" text-anchor="middle">가</text><rect x="260" y="120" width="40" height="38" rx="6" fill="rgba(255,255,255,.05)" stroke="#4ADE80"/><text x="280.0" y="144" class="" text-anchor="middle">a</text><rect x="304" y="120" width="84" height="38" rx="6" fill="rgba(255,255,255,.05)" stroke="#4ADE80"/><text x="346.0" y="144" class="" text-anchor="middle">나</text><text x="410" y="144" class="s m" text-anchor="start">returns x = 5</text><rect x="172" y="180" width="40" height="38" rx="6" fill="rgba(255,255,255,.05)" stroke="#4ADE80"/><text x="192.0" y="204" class="" text-anchor="middle">a</text><rect x="216" y="180" width="40" height="38" rx="6" fill="rgba(216,179,110,.1)" stroke="#d8b36e" stroke-dasharray="5 4"/><text x="236.0" y="204" class="" text-anchor="middle">␠</text><line x1="258" y1="166" x2="258" y2="228" stroke="#d8b36e" stroke-dasharray="4 3"/><text x="266" y="224" class="g s" text-anchor="start">limit</text><text x="318" y="204" class="s m" text-anchor="start">가 would straddle the limit: a space is drawn</text></svg><figcaption>Rendering "가a나" three ways. The terminal paints a fullwidth glyph across two columns regardless of any clip, so the draw loop has to account for both.</figcaption></figure>
+
+<h2>One contract instead of two loops</h2>
+<p>The fix wasn't a smarter loop. <code>RenderSurface.DrawText</code> had been in the surface since May and already encoded the policy. The two call sites simply weren't using it:</p>
+<pre><code class="language-go">func (s *RenderSurface) DrawText(x, y int, text string, maxW int, style term.Style) int {
+    limit := s.clip.W
+    if maxW &gt; 0 &amp;&amp; maxW &lt; limit {
+        limit = maxW
+    }
+    for _, ch := range text {
+        if x &gt;= limit {
+            break
+        }
+        w := textwidth.Rune(ch)
+        if x+w &gt; limit {
+            s.SetCell(x, y, term.Cell{Ch: ' ', Style: style})
+            x++
+            break
+        }
+        s.SetCell(x, y, term.Cell{Ch: ch, Style: style})
+        x += w
+    }
+    return x
+}
+</code></pre>
+<p>Three properties are worth naming.</p>
+<p><strong>Advance by width, not by one.</strong> <code>textwidth.Rune</code> is the single source of truth, so <code>가a나</code> lands at columns 0, 2 and 3 and the function returns 5.</p>
+<p><strong><code>maxW</code> is an absolute column limit.</strong> It is clamped to the surface's clip width, so a caller can never draw past the pane by passing a large number.</p>
+<p><strong>A glyph that straddles the limit becomes a space.</strong> If a fullwidth rune would start in the last permitted column, drawing it would put half of it outside the allowed region, because the terminal doesn't clip. Skipping it silently would leave a gap that looks like an off-by-one. A space keeps the text a clean prefix and the cell accounted for. The function returns <code>x + 1</code> and stops, so the caller's idea of where drawing ended stays consistent.</p>
+<p>The trade-off is deliberate: text near an edge can lose a glyph's worth of space. That is better than a half-painted character bleeding into a neighbouring widget.</p>
+<h2>What the tests pin down</h2>
+<p>Both PRs added tests rather than relying on the existing <code>DrawText</code> tests, because the bug lived at the call sites. The #1831 tests cover four cases:</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Case</th>
+<th>Why it exists</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>One-column accented character</td>
+<td>The old byte-index loop got this wrong</td>
+</tr>
+<tr>
+<td>Wide character advances two columns</td>
+<td>The old per-rune loop got this wrong</td>
+</tr>
+<tr>
+<td>Wide character at the final column</td>
+<td>Must become a space, not a half glyph</td>
+</tr>
+<tr>
+<td>Plain ASCII</td>
+<td>Regression guard for the common path</td>
+</tr>
+</tbody>
+</table></div>
+<p>The #1832 tests exercise the empty-panel message in the same way. Note what is absent: no test asserts a pixel-perfect terminal screenshot. The assertions read cells out of the grid, which is the layer where the width policy actually lives.</p>
+<h2>What I took from it</h2>
+<p>First, <strong>ASCII fixtures hide width bugs completely</strong>. Any test for text layout needs at least one one-column non-ASCII rune and one fullwidth rune, or the test proves nothing about the property you care about.</p>
+<p>Second, <strong>centralising a policy is a bug fix</strong>. Fixing each loop independently would have produced two more hand-written loops. Routing both through <code>DrawText</code> means the next change to width handling happens in one function.</p>
+<h2>Limitation</h2>
+<p>These PRs touched two call sites. They did not audit every place in the UI that writes cells directly, so other hand-rolled loops may still use the wrong unit. A cheap follow-up is a lint-style test that flags <code>SetCell</code> inside a <code>range</code> over a string outside the surface package. That would catch the pattern, not just these instances.</p>
+</article>
+</main>
+</body>
+</html>
