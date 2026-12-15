@@ -32,7 +32,7 @@ a:focus-visible,button:focus-visible{outline:2px solid var(--gold);outline-offse
 .overlay.open{opacity:1;visibility:visible}
 .overlay nav{display:flex;flex-direction:column;gap:6px;text-align:center}
 .overlay a{font-family:var(--disp);font-size:clamp(34px,7vw,64px);line-height:1.25;color:var(--fg);transition:color .2s}
-.overlay a:hover{color:var(--gold);font-family:var(--ital);font-style:italic}
+.overlay a:hover{color:var(--gold);font-family:var(--ital);font-style:italic;font-weight:600;letter-spacing:.01em}
 
 /* hero */
 .hero{position:relative;min-height:100svh;display:grid;place-items:center;text-align:center;overflow:hidden;
@@ -58,13 +58,13 @@ linear-gradient(95deg,transparent 62%,rgba(10,22,26,.45) 63%,rgba(10,22,26,.45) 
 section.s{padding:clamp(56px,9vw,120px) 0}
 .center{text-align:center}
 .h-disp{font-family:var(--disp);font-weight:400;font-size:clamp(40px,7vw,92px);line-height:1.05;letter-spacing:-.01em;margin-top:18px}
-.h-disp em,.big em{font-family:var(--ital);font-style:italic;color:var(--gold);font-weight:500}
+.h-disp em,.big em{font-family:var(--ital);font-style:italic;color:var(--gold);font-weight:600;font-size:1.1em;letter-spacing:.01em}
 .sub-line{color:var(--gold-dim);margin-top:14px;font-size:15px}
 
 /* genesis */
 .big{font-size:clamp(34px,6.4vw,84px);line-height:1.08;margin-top:22px}
 .big b{font-weight:700;letter-spacing:-.045em}
-.big i{font-family:var(--ital);font-weight:500;letter-spacing:-.01em}
+.big i{font-family:var(--ital);font-weight:600;font-size:1.1em;letter-spacing:.01em}
 .lead{max-width:640px;margin:34px auto 0;color:var(--muted);font-size:17px}
 .quote{max-width:620px;margin:40px auto 0;padding:22px 24px;border:1px solid var(--line);border-radius:26px;background:var(--panel);font-family:var(--sans);font-weight:500;font-size:clamp(18px,2.4vw,24px);color:#e7e4da}
 
@@ -158,7 +158,7 @@ section.s{padding:clamp(56px,9vw,120px) 0}
 /* contact */
 .contact{text-align:center;padding:clamp(70px,10vw,140px) 0 60px;background:linear-gradient(180deg,#000,#0b1418)}
 .contact h2{font-family:var(--disp);font-weight:400;font-size:clamp(36px,6.5vw,86px);line-height:1.06;max-width:900px;margin:18px auto 0}
-.contact h2 em{font-family:var(--ital);font-style:italic;color:var(--gold)}
+.contact h2 em{font-family:var(--ital);font-style:italic;color:var(--gold);font-weight:600;font-size:1.1em;letter-spacing:.01em}
 .links{display:flex;flex-wrap:wrap;justify-content:center;gap:10px 14px;margin-top:40px}
 .links a{border:1px solid var(--line);border-radius:999px;padding:12px 24px;min-height:44px;display:inline-flex;align-items:center;font-size:15px;transition:all .2s}
 .links a:hover{border-color:var(--gold);color:var(--gold)}
