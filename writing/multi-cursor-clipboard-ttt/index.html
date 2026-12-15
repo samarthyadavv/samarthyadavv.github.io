@@ -29,7 +29,7 @@ p{color:var(--muted);margin:18px 0}
 strong{color:var(--fg);font-weight:500}
 code{overflow-wrap:anywhere;font-family:var(--mono);font-size:.86em;background:rgba(255,255,255,.07);padding:1px 6px;border-radius:5px}
 pre{overflow-x:auto;border:1px solid var(--line);border-radius:14px;background:var(--panel);padding:18px 20px;margin:22px 0;font-size:14px;line-height:1.6}
-pre code{overflow-wrap:normal;background:none;padding:0;font-size:inherit}
+pre code{background:none;padding:0;font-size:inherit}
 figure{margin:32px 0;border:1px solid var(--line);border-radius:18px;background:var(--panel);padding:18px 14px 12px}
 figure svg{display:block;width:100%;height:auto}
 figcaption{color:var(--muted);font-size:13.5px;line-height:1.6;margin-top:10px;padding:0 6px}
@@ -46,7 +46,7 @@ td{color:var(--muted)}
 <a class="back" href="/#writing">← All writing</a>
 <article>
 <h1>Multi-Cursor Copy, Cut and Paste: Editing Bottom to Top</h1>
-<p class="by">Samarth Yadav · <time datetime="2026-12-15">15 December 2026</time></p>
+<p class="by">Samarth Yadav · <time datetime="2026-10-26">26 October 2026</time></p>
 <p>Multi-cursor editing makes one gesture affect many places, and the clipboard is where that illusion cracks. In the terminal editor ttt, copy, cut and paste ignored the extra cursors entirely (issue #918). My fix, <a href="https://github.com/eugenioenko/ttt/commit/e83e9fc22a30ba9b652227ca6b4f6d4363f80237">#1095</a>, is mostly three decisions about semantics and one about ordering.</p>
 <h2>Decision 1: normalise before anything else</h2>
 <p>Cursors can overlap. Two selections might cover the same word, or one might contain another. Copying from overlapping ranges would duplicate text, and deleting from them would delete twice.</p>

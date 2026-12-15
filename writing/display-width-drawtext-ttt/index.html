@@ -29,7 +29,7 @@ p{color:var(--muted);margin:18px 0}
 strong{color:var(--fg);font-weight:500}
 code{overflow-wrap:anywhere;font-family:var(--mono);font-size:.86em;background:rgba(255,255,255,.07);padding:1px 6px;border-radius:5px}
 pre{overflow-x:auto;border:1px solid var(--line);border-radius:14px;background:var(--panel);padding:18px 20px;margin:22px 0;font-size:14px;line-height:1.6}
-pre code{overflow-wrap:normal;background:none;padding:0;font-size:inherit}
+pre code{background:none;padding:0;font-size:inherit}
 figure{margin:32px 0;border:1px solid var(--line);border-radius:18px;background:var(--panel);padding:18px 14px 12px}
 figure svg{display:block;width:100%;height:auto}
 figcaption{color:var(--muted);font-size:13.5px;line-height:1.6;margin-top:10px;padding:0 6px}
@@ -46,7 +46,7 @@ td{color:var(--muted)}
 <a class="back" href="/#writing">← All writing</a>
 <article>
 <h1>Columns, Not Runes: Fixing Wide-Character Text Drawing in a Terminal UI</h1>
-<p class="by">Samarth Yadav · <time datetime="2026-12-15">15 December 2026</time></p>
+<p class="by">Samarth Yadav · <time datetime="2026-11-28">28 November 2026</time></p>
 <p>A terminal grid has one unit that matters when you draw: the <strong>display column</strong>. Go gives you two others for free, bytes and runes, and both are wrong for layout. I fixed two places in the editor ttt that mixed them up: the <a href="https://github.com/eugenioenko/ttt/commit/b623976dc375b760dc5b5d0734adeb442201519e">diff loading message</a> (#1831) and the <a href="https://github.com/eugenioenko/ttt/commit/48a06806e16c02391959504e62ffa99b6a297b6a">empty terminal panel message</a> (#1832). Each replaced a loop with a call to the surface's <code>DrawText</code>.</p>
 <h2>Two loops, two different bugs</h2>
 <p>The diff view's loading text was drawn like this:</p>

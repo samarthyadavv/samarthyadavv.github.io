@@ -29,7 +29,7 @@ p{color:var(--muted);margin:18px 0}
 strong{color:var(--fg);font-weight:500}
 code{overflow-wrap:anywhere;font-family:var(--mono);font-size:.86em;background:rgba(255,255,255,.07);padding:1px 6px;border-radius:5px}
 pre{overflow-x:auto;border:1px solid var(--line);border-radius:14px;background:var(--panel);padding:18px 20px;margin:22px 0;font-size:14px;line-height:1.6}
-pre code{overflow-wrap:normal;background:none;padding:0;font-size:inherit}
+pre code{background:none;padding:0;font-size:inherit}
 figure{margin:32px 0;border:1px solid var(--line);border-radius:18px;background:var(--panel);padding:18px 14px 12px}
 figure svg{display:block;width:100%;height:auto}
 figcaption{color:var(--muted);font-size:13.5px;line-height:1.6;margin-top:10px;padding:0 6px}
@@ -46,7 +46,7 @@ td{color:var(--muted)}
 <a class="back" href="/#writing">← All writing</a>
 <article>
 <h1>Ordered vs Unordered Batch Inserts: Making Telegraf's MongoDB Output Skip Bad Documents</h1>
-<p class="by">Samarth Yadav · <time datetime="2026-12-15">15 December 2026</time></p>
+<p class="by">Samarth Yadav · <time datetime="2026-11-27">27 November 2026</time></p>
 <p>A metrics pipeline wants two things that pull against each other: don't lose data, and don't hide failures. In Telegraf's MongoDB output, batch writes used MongoDB's default of <strong>ordered</strong> inserts, so one rejected document ended the whole batch. I added an opt-in alternative in <a href="https://github.com/influxdata/telegraf/commit/06a9377fe93d886c809a4e520c9c41d116e47c9e">#20255</a>, closing issue #20199.</p>
 <h2>What ordered means</h2>
 <p>With <code>write_batch = true</code>, the plugin groups metrics by collection and sends each group with a single <code>InsertMany</code>. By default that call is ordered: MongoDB inserts documents in sequence and stops at the first error. Everything after the failing document is never attempted.</p>
