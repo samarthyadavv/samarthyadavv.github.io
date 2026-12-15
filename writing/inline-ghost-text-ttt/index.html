@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Two Clicks, One Column: Inline Ghost Text in a Go Terminal Editor | Samarth Yadav</title>
+<meta name="description" content="Showing a suggestion in the middle of a line without putting it in the buffer, and keeping rendering, mouse input and the cursor in agreement.">
+<meta property="og:title" content="Two Clicks, One Column: Inline Ghost Text in a Go Terminal Editor">
+<meta property="og:description" content="Showing a suggestion in the middle of a line without putting it in the buffer, and keeping rendering, mouse input and the cursor in agreement.">
+<meta property="og:type" content="article">
+<link rel="canonical" href="https://samarthyadavv.github.io/writing/inline-ghost-text-ttt/">
+<meta name="theme-color" content="#0b1418">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,400;6..96,500&family=Sora:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#050607;--panel:rgba(255,255,255,.035);--line:rgba(255,255,255,.12);--fg:#f3f1ea;--muted:#b7c0c2;--gold:#d8b36e;
+--disp:"Bodoni Moda","Playfair Display",Didot,serif;--sans:Sora,system-ui,-apple-system,"Segoe UI",sans-serif;--mono:ui-monospace,SFMono-Regular,Menlo,monospace}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--sans);background:var(--bg);color:var(--fg);line-height:1.75;font-size:16px;-webkit-font-smoothing:antialiased}
+main{max-width:760px;margin:0 auto;padding:32px 24px 96px}
+a{color:var(--fg);text-decoration:none;border-bottom:1px solid var(--gold)}
+a:hover{color:var(--gold)}
+.back{font-size:12px;letter-spacing:.28em;text-transform:uppercase;color:var(--gold);border:0}
+h1{font-family:var(--disp);font-weight:400;font-size:clamp(34px,6vw,58px);line-height:1.12;margin-top:48px}
+.by{color:var(--gold);font-size:13px;letter-spacing:.08em;margin-top:18px;margin-bottom:40px}
+h2{font-family:var(--disp);font-weight:400;font-size:clamp(26px,4vw,34px);line-height:1.2;margin:56px 0 18px}
+p{color:var(--muted);margin:18px 0}
+code{font-family:var(--mono);font-size:.86em;background:rgba(255,255,255,.07);padding:1px 6px;border-radius:5px}
+pre{overflow-x:auto;border:1px solid var(--line);border-radius:14px;background:var(--panel);padding:18px 20px;margin:22px 0;font-size:14px;line-height:1.6}
+pre code{background:none;padding:0;font-size:inherit}
+.tw{overflow-x:auto;margin:22px 0}
+table{width:100%;border-collapse:collapse;font-size:14.5px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line)}
+th{color:var(--gold);font-weight:500}
+td{color:var(--muted)}
+</style>
+</head>
+<body>
+<main>
+<a class="back" href="/">← Samarth Yadav</a>
+<article>
+<h1>Two Clicks, One Column: Inline Ghost Text in a Go Terminal Editor</h1>
+<p class="by">Samarth Yadav · <time datetime="2026-12-15">15 December 2026</time></p>
+<p>Click a suggested <code>X</code>, then click the real <code>a</code> beside it. Both land on column 1 of the line, but only one of them is text. One of the tests I wrote for the terminal editor ttt checks exactly this, by hit-testing those two screen cells.</p>
+<pre><code class="language-text">Query               Column   Is it text?
+TextPosAt(X cell)   1        false
+TextPosAt(a cell)   1        true
+</code></pre>
+<p>(Columns here are zero-based, and the calls are simplified.)</p>
+<p>That boolean is what lets a plugin show a suggestion in the middle of a line without adding anything the user can select. I added this in <a href="https://github.com/eugenioenko/ttt/pull/1687">ttt pull request #1687</a>. The plugin supplies a string; the editor decides where to draw it and how input relates to the text around it.</p>
+<h2>From end-of-line to anywhere in the line</h2>
+<p>My initial example appended <code>+ tax</code> to <code>return price</code>. At the end of a line, a preview is comparatively easy: there is no real text to its right.</p>
+<p>The maintainer, eugenioenko, <a href="https://github.com/eugenioenko/ttt/pull/1687#pullrequestreview-6013484294">asked in review</a> for placement by line and column, and noted that multiline suggestions could be a separate problem.</p>
+<p>Add a semicolon and the difference shows:</p>
+<pre><code class="language-text">Stored line:      return price;
+Visible preview:  return price + tax;
+</code></pre>
+<p>On screen, the semicolon moves six cells. In the file, it hasn't moved at all. Every part of the editor that translates between those two views has to know it.</p>
+<p>The plugin call for this example is:</p>
+<pre><code class="language-lua">local deco = require(&quot;ttt.decorations&quot;)
+deco.set(path, {{ line = 1, col = 13, ghost_text = &quot; + tax&quot; }})
+</code></pre>
+<p>Here <code>path</code> points to the open file. Lua positions count runes from 1; the editor converts them to zero-based indices. Leaving out <code>col</code> places the preview at the end of the line.</p>
+<p>The <a href="https://github.com/eugenioenko/ttt/blob/f99d129fc5f5077d7a8bb43fbccd3e108d126dd2/internal/plugin/lua_decorations.go#L80-L99">Lua boundary</a> rejects empty strings, control characters (including newlines) and combinations with <code>end_col</code>, <code>end_line</code>, <code>note</code> or <code>style</code>. A well-formed column past the end of the line is a different case: <a href="https://github.com/eugenioenko/ttt/blob/f99d129fc5f5077d7a8bb43fbccd3e108d126dd2/internal/ui/editor_group_decorations.go#L103-L115">placement skips it</a>, because only there is the line's length known.</p>
+<h2>Paint extra cells, keep the indices</h2>
+<p>The preview could have been inserted into the buffer and removed later. That would entangle a suggestion with document state: versions, selection and everything else that reads the file. Keeping it in a decoration overlay avoids that, at the price of translating coordinates wherever screen and buffer meet.</p>
+<p>During <a href="https://github.com/eugenioenko/ttt/blob/f99d129fc5f5077d7a8bb43fbccd3e108d126dd2/internal/ui/editor_widget_render.go#L578-L730">rendering</a>, when the loop reaches the anchor, it paints the preview in a muted style and adds each rune's terminal width to a separate <code>shift</code>. The real characters after it are drawn that much further right.</p>
+<p>Preview cells carry <code>bufCol = -1</code> and <code>runeCol = -1</code>: there is no document character behind them. The real suffix keeps its original indices. If a wide preview rune won't fit at the right edge, the renderer stops instead of drawing half a glyph.</p>
+<h2>Three kinds of position</h2>
+<p>A terminal editor has to keep bytes, runes and cells apart. A Go string is indexed by byte, ttt's columns count runes, and a terminal lays out cells. ASCII hides the difference, so the <a href="https://github.com/eugenioenko/ttt/blob/f99d129fc5f5077d7a8bb43fbccd3e108d126dd2/internal/ui/editor_decorations_test.go#L435-L475">merged test, <code>TestGhostTextAtRuneColumn</code></a>, uses a wide character.</p>
+<p>The line is <code>界ab</code>, with an <code>X</code> previewed before the <code>a</code>:</p>
+<pre><code class="language-lua">deco.set(path, {{ line = 1, col = 2, ghost_text = &quot;X&quot; }})
+</code></pre>
+<p>(The Go test sets the equivalent decoration directly.)</p>
+<p>The stored anchor is rune index 1. The preceding <code>界</code> is one rune, three UTF-8 bytes and two terminal cells. So the preview starts at screen column 2:</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Screen x</th>
+<th>Visible</th>
+<th>Buffer index</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0–1</td>
+<td><code>界</code></td>
+<td>0</td>
+<td>One wide rune</td>
+</tr>
+<tr>
+<td>2</td>
+<td><code>X</code></td>
+<td>1 (anchor)</td>
+<td>Preview, not a text hit</td>
+</tr>
+<tr>
+<td>3</td>
+<td><code>a</code></td>
+<td>1</td>
+<td>Real text</td>
+</tr>
+<tr>
+<td>4</td>
+<td><code>b</code></td>
+<td>2</td>
+<td>Real text after the shift</td>
+</tr>
+</tbody>
+</table></div>
+<p>This is a reconstruction of the test's geometry, not a terminal capture. It excludes the gutter and assumes no horizontal scrolling.</p>
+<h2>Undoing the shift for the mouse</h2>
+<p>Mouse input runs the mapping backwards. For a preview occupying the half-open screen interval <code>[start, end)</code>, the logic in <a href="https://github.com/eugenioenko/ttt/blob/f99d129fc5f5077d7a8bb43fbccd3e108d126dd2/internal/ui/editor_widget_mouse.go#L265-L285"><code>textXAt</code> and its caller</a> amounts to:</p>
+<pre><code class="language-text">if x &lt; start:  keep x
+if x &lt; end:    preview hit, report the anchor
+otherwise:     x = x - (end - start)
+</code></pre>
+<p>Subtracting the width is only half the job. The adjusted value is still in cells, so ordinary text goes through the editor's visual-to-buffer conversion to get a rune index.</p>
+<p>At <code>x = 2</code>, <code>TextPosAt</code> returns column 1 with <code>ok = false</code>. At <code>x = 3</code>, it returns column 1 with <code>ok = true</code>. A caller that keeps only the column can't tell a suggestion from a character.</p>
+<h2>Why the cursor comparison is strict</h2>
+<p>Where should the cursor sit when its index equals the anchor? On the first cell of the preview, at <code>x = 2</code>: the insertion point. The merged code adds the preview's width only when the cursor is strictly past it:</p>
+<pre><code class="language-go">if e.Cursor.Col &gt; ghost.col {
+    curScreenCol += ghost.width(tabW)
+}
+</code></pre>
+<p>With <code>&gt;=</code>, a cursor at index 1 would be drawn at <code>x = 3</code>, on the <code>a</code>, on the far side of a suggestion it hasn't passed. Clicking the preview would set the cursor to the anchor and then draw it after the preview. For an end-of-line suggestion, the caret would jump past text that doesn't exist. The test's cursor assertion at the anchor would fail.</p>
+<p>Moving one rune forward puts the cursor at <code>x = 4</code>, on the <code>b</code>.</p>
+<h2>Keeping suggestions from going stale</h2>
+<p>A preview describes a particular line in a particular state. If a line is inserted above it, the overlay's line key moves with the text. If the decorated line itself is edited, the preview is cleared. Discarding it is less clever than trying to move its column through the edit, but it avoids showing an old suggestion against new text.</p>
+<p>Review follow-up also covered overlays marked stale, which no longer show ghost text, and indent guides. A guide must not paint over the preview, and guides to its right must discount the preview's width when working out their column. One test puts a two-cell preview on an empty indented line and, with a tab size of four, expects the next guide at <code>x = 6</code>.</p>
+<h2>A limitation, and a next step</h2>
+<p>As merged in #1687, the caret calculation knew about preview width but horizontal scrolling did not. A long enough preview could push the caret outside the pane. This was raised in review, and a <a href="https://github.com/eugenioenko/ttt/commit/d18efda2200832d76109fac729e866bd9f48f566">later upstream change</a> addressed caret visibility with inline hints. The lesson is that a virtual cell affects every consumer of screen coordinates, not just the painter and the mouse.</p>
+<p>One possible extension is multiline snippets. That is more than accepting newlines in the string: virtual rows would change the vertical mapping too, including scrolling, hit testing and cursor placement. The invariant I would keep is the same one: the screen may show more than the file contains, but buffer positions must still refer only to the file.</p>
+</article>
+</main>
+</body>
+</html>
