@@ -6,7 +6,7 @@
 <title>Samarth Yadav | Backend and Platform Software Engineer</title>
 <meta name="description" content="Samarth Yadav is a backend and platform software engineer in Mumbai working with Go, Python and TypeScript. Experience, open-source contributions and projects.">
 <meta property="og:title" content="Samarth Yadav | Backend and Platform Software Engineer">
-<meta property="og:description" content="Backend services and APIs in Go, Python and TypeScript. 15 merged open-source pull requests.">
+<meta property="og:description" content="Backend services and APIs in Go, Python and TypeScript. 16 merged open-source pull requests.">
 <meta property="og:type" content="website">
 <meta name="theme-color" content="#0b1418">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -200,7 +200,7 @@ footer.small{margin-top:70px;font-size:13px;color:#8d989b}
 <div class="stats rv">
 <div class="stat rv"><b>3+ yrs</b><span>building production web backends and full stack apps</span></div>
 <div class="stat rv"><b>~1.5M</b><span>combined monthly users across the ProjectBoard, YSC and ISEF products</span></div>
-<div class="stat rv"><b>15</b><span>merged open-source pull requests across ttt, Telegraf, Cloudflare workers-sdk and AgentBus</span></div>
+<div class="stat rv"><b>16</b><span>merged open-source pull requests across ttt, Telegraf, Cloudflare workers-sdk, AgentBus and Gitea</span></div>
 <div class="stat rv"><b>Gold</b><span>2021 national-level karate championship, Karate Association of India</span></div>
 </div>
 </div>
@@ -212,8 +212,8 @@ footer.small{margin-top:70px;font-size:13px;color:#8d989b}
 <div class="center">
 <h2 class="h-disp rv">Merged <em>Pull Requests</em></h2>
 <p class="sub-line rv">Upstream open-source contributions, reviewed and merged by maintainers.</p>
-<div class="count rv"><b>15</b><span>UPSTREAM MERGED</span></div>
-<p class="totals rv">15 merged pull requests across ttt, Telegraf, Cloudflare workers-sdk and AgentBus: +4,512 / &minus;1,736 lines across 91 files. Each entry opens its pull request on GitHub.</p>
+<div class="count rv"><b>16</b><span>UPSTREAM MERGED</span></div>
+<p class="totals rv">16 merged pull requests across ttt, Telegraf, Cloudflare workers-sdk, AgentBus and Gitea: +4,751 / &minus;1,747 lines across 106 files. Each entry opens its pull request on GitHub.</p>
 </div>
 <div class="repos">
 <div class="repo">
@@ -323,6 +323,17 @@ footer.small{margin-top:70px;font-size:13px;color:#8d989b}
 <p class="pr-tag">Security · Tests</p>
 <p class="pr-title">redact: hide PEM private keys in error text</p>
 <details class="more"><summary>What changed and the impact</summary><div class="pr-detail"><p><span class="dl">What I changed</span>Added regression tests for hiding PEM private keys in error text: whole, quoted and truncated keys, a test that cuts keys at every byte position, and cases for the error tail of a child process.</p><p><span class="dl">Impact</span>The tests guard against private key material leaking into error output when the text is cut short.</p></div></details>
+</li>
+</ul>
+</div>
+<div class="repo">
+<div class="repo-head rv"><span class="logo wide"><span class="mono">Gitea</span></span><div><h3><a href="https://github.com/go-gitea/gitea">Gitea</a></h3><p class="sub">Self-hosted Git service · 1 merged PR · +239 &minus;11</p></div></div>
+<ul class="prs">
+<li class="pr rv" style="--d:0">
+<div class="pr-top"><a class="pr-num" href="https://github.com/go-gitea/gitea/pull/40445" target="_blank" rel="noopener" title="Inspect merged PR #40445" aria-label="Open merged pull request #40445 on GitHub">go-gitea/gitea#40445<span class="go" aria-hidden="true"> &#8599;</span></a><span class="when"><i class="dot"></i>Merged Dec 17</span><span class="delta"><b class="add">+239</b> <b class="del">&minus;11</b> · 15 files</span></div>
+<p class="pr-tag">Pull requests · Web UI</p>
+<p class="pr-title">enhance(pull): prompt reviewers to refresh stale diffs</p>
+<details class="more"><summary>What changed and the impact</summary><div class="pr-detail"><p><span class="dl">What I changed</span>Added a Refresh button to the Files Changed toolbar that appears when the pull request head moves. The page subscribes over the existing WebSocket with a generic <code>client-subscribe</code> command that carries the topic in its JSON body. For users who can read the pull request, the server sends the current head on subscribe and after every head update, and the button shows once that head differs from the rendered one. Added a WebSocket integration test and extended the end-to-end events test.</p><p><span class="dl">Impact</span>Reviewers looking at an open pull request are now told when the diff on screen is out of date and can refresh in one click, as on GitHub. It fixes issue #40426 and carries the 29.0.0 milestone.</p></div></details>
 </li>
 </ul>
 </div>
