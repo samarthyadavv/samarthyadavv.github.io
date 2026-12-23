@@ -164,6 +164,18 @@ section.s{padding:clamp(56px,9vw,120px) 0}
 .links a:hover{border-color:var(--gold);color:var(--gold)}
 footer.small{margin-top:70px;font-size:13px;color:#8d989b}
 
+/* intro: portrait drawn by a Fourier epicycle */
+#intro{display:none}
+html.intro{overflow:hidden}
+html.intro #intro{display:block;position:fixed;inset:0;z-index:200;background:#050607;cursor:pointer;transition:opacity .6s ease}
+html.intro-out #intro{opacity:0;pointer-events:none}
+html.intro-out .hero-in{animation:introHero 1.1s cubic-bezier(.2,.8,.2,1) backwards}
+@keyframes introHero{from{opacity:0;transform:translateY(26px)}}
+#intro canvas{position:absolute;inset:0;width:100%;height:100%;transition:transform .9s ease}
+html.intro-out #intro canvas{transform:scale(1.05)}
+#intro button{position:absolute;left:50%;bottom:max(26px,env(safe-area-inset-bottom));transform:translateX(-50%);min-height:44px;padding:0 22px;background:none;border:0;color:#8d989b;font:500 11px var(--sans);letter-spacing:.3em;text-transform:uppercase;cursor:pointer}
+#intro button:hover,#intro button:focus-visible{color:var(--gold)}
+
 /* reveal */
 .js .rv{opacity:0}
 .js .rv.in{opacity:1;animation:rvIn .9s cubic-bezier(.2,.8,.2,1) backwards;animation-delay:calc(var(--d,0)*90ms)}
@@ -172,8 +184,108 @@ footer.small{margin-top:70px;font-size:13px;color:#8d989b}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{animation:none!important;transition:none!important}.js .rv{opacity:1;transform:none}}
 </style>
 <script>document.documentElement.classList.add('js')</script>
+<script>
+/* Play the intro on a fresh visit or a reload. Skip it for reduced motion, deep links, and returns from an article. */
+(function(d){
+  var nav=(performance.getEntriesByType&&performance.getEntriesByType('navigation')[0]||{}).type;
+  var internal=document.referrer.indexOf(location.origin+'/')===0&&nav!=='reload';
+  if(location.hash||internal||nav==='back_forward'||matchMedia('(prefers-reduced-motion:reduce)').matches)return;
+  d.classList.add('intro');
+  setTimeout(function(){d.classList.remove('intro','intro-out')},9000); /* never trap a visitor behind the intro */
+})(document.documentElement);
+</script>
 </head>
 <body>
+<div id="intro"><canvas aria-hidden="true"></canvas><canvas aria-hidden="true"></canvas><button type="button">Skip intro</button></div>
+<script>
+(function(){
+  var root=document.documentElement,box=document.getElementById('intro');
+  if(!root.classList.contains('intro')){box.remove();return}
+  var DRAW=3300,HOLD=400,FADE=600,TERMS=100,SIZE=2372,FACE="m576,1028,ibiaibibjaibjbjakajbkakakakakblalakalakalakbkakakalakbkakalakalalamamanbnanaoaoaoaoboapaobpapaqbpaqbpbqarbqbqbrbqbrbrbqbrbrbrbrbscrbscrbscsbtctctdudududvevevfvewfwfwgwgwgxgxhwhxhxhxiyhxjxiyixjxjyiykxjykyjxkykykylykylylxkylymylymymymynynynyoxoyoypyoxpypxqxpyqxqxrxqxrxswrxswswsxsxqypxnynymymynyoyoyoxoypxpyqxrwswswtwtvtvuwtvuvuvuuuvvtvtwtwswrxswtwtwuvtvuvtwtvtwswsxswqxqyqxpyoxpyoypxoypyoxoypyoyoxpypypxoypyoxoymymylylykylykxkyjyjxjykyjxjykykxkyjykyjxjykxjyjyixjyjxiyjx m1776,996,xhwgxixiykxoxruusxpxnynymxmylylylxlykylykxkykxkyjykxkyjxkyjxkyjxjyjxjyjxjxiyjxjxjyixhwfwfvcucrbqaoambkak f1850,1024,csbscsctdtevevfvfwfwhwjymyoyoxpypxsxswswpynykxkyixhxgwevevev m1716,1400,kyjxkykyjykxkyjykykxkykyjxjyjyixjxiyixixiyixhxhwgxgxhwfwgwgwfwfwfwfvfwfwfwfwfvfweveveveuevdudududtctctdtbscsbscrbrbrbqaqbpapbpapaoanboananamamamalalalakakbkakakbjaibjaibibhbhchbgcgcgbgcfdfcfdfcededfdededededeeedeedededfcfcgcfcgcgcgbgchbhbhbibhbibibiajbibjajajbjajbiajbjajbjajbkajakajbka m682,1444,eveuctapbnakbicfdeedfcichaibibibiajbibjajbiajbjajbjajbjakajbkajakbkajakbjakajbkalakalamanbqascvfxjynynyqxqxq f504,1044,xswrwswtwtwtvuuuuvtvsxrxpxoymyhxevdueudvdufvjxmyoypyrwtwuvvuvuvtwuvtwt m660,1010,mamamanananaoaobpaqaqbqbsbsctdvdvevfwgxgxhvfrbpapaqbscsbtdvevewgxgxiyixkykykylylymymymynymynynyoxoynyoynyoyoynyoxoyoyoyoyoxoyoypyoyoxoyoypypxpxqxryqxrxqxrxrxrxpynylyixixixhxhwgxgxhxkykylykyjxjxixhxgvfvexhuuqxpypxpyoyoyoxoyoyoyoyoxpyoypypxpyqxpypxpypyoxoyoy f1624,680,kalalalakbkaiaibhbhbhcgbfcfdededdedecfcfcfcgcgbgchbhbhbiaibibiaibjajbjajajbkajakalbkakalalalalalamamamamananananboaoaoaoapbpapbpaqbqbqbqbrbrbrcsbscscsctcudtduevevevfwfvgxgwhxhxixjyjxiyjxjyjxjyjykxjyjykxjy f704,776,lamalalblalamamananaoboaoapbpapbqaqbqbqbqbrbrbrbscscsctctctdtcudueudvevevevfwfwgwfwgxhwhxhxhxixiyixjyjxjykykxkykykylxmylymynymynymymymxmymylymylymylxlykykxjyjxhxhwgwgwgwgxgwg f1394,116,uvtvuvtvuwtuuvvvuuvuvtvuvuvtvuuuvvuuuvuvuvtvuvtvtwtvtwtvtwswtwswswswsxrwrxrwrxrxqxqxqxqxqypxpxpypxoypxoyoynxoynyoynxmynymymymymxnymy f1280,68,ananamananbnananaoanaoboaoaoaoboaoaoapbpaobpapapbpapbpbqaqbqbqbqbrbqbrbrbscscsctctdtctdudueudveuevfwfvewgvfwfwgwgwgxgwhxhxhwhxhxixhyixjxixjyixkyjyjxkykykylxlylylylylymymymymymynxnymynynymy f1380,744,fdfcfdfcededeededfcfcfcgcgchbgbhbibhbibjbiajbjakbkakalalblamamananbnanaoboapbpaqbpbrbqbrcscscsctdtctcs m1112,1004,bhchbhbhbhbibiaibjaibjakbjakakalblalalamamanaobpaobqbqbrbscsdtdudu f1092,1006,dgcgdgsusufgehfgegrtqtrtefefefegsururuefdeeeeerwsvsweeddeeddruquqvquedfdeeedpvqupvpufdgdfdfdovpvovpvgcgdgcgcnwovnwovhchchcgcnwnwmwnwicichbicmxmwlwmwjcjbicjblxlxlwkxkbkbjbkbkxkxkxkxkblbkblbjxjxjxjylblblblbjxixjyjxlclclclcjwjxiwjxlcldldldjvjwiwjvlblblbivjuivjvlclclchwixhxqbqcqb m1312,1002,xhwgxhwhxhxhxhwhxhxiyixjxiyjxjyjxjykxkylymynxoypxpxrxrwswtvuuuvu f1332,1004,vfwfvfgvfuugtgugughsgthtvfufufvffuguguvevevevffvfvfvuftguftfufhuguhthutftftftfufhuivhuiusetfsftfsejviuiviusfsesfsesejvjvjvjvtcsctctcjwkvkwkvscrcsdrclvlwlwlwqcrcrbqcmwmwmwmwpcqcpbqcnwnwmxnwpbpcobpcownxowowocococncpwowpwowoboaoapvovpvovocococqwpwpwoeodoeqvpupvpcpbrxrwicic m624,1044,ylymylylykxjyjxiyjxjyjxjykykykykxlylylylylymylymymylymymymymymymymynynynyoxpyoypxoypxpyqyoyoxoynymymykykykxkyjxiyjyjxjyjxjyjyjxkykykykykylxkylylylylymylymylymymymymynymynyoynxoynynynymynypxrvtnyiyixfwgw m1704,1048,rxpyoxnynynymymymylykykykxjyixixgxhxfvevductcsbrbqaqboaoapanaoanbnanamamamalamalakakakbjajbhchcfdeedgchbibibjaibkajakakbkakalalamananaobrbscudwfwfxiyjxjykylyjykxkylykylylymylymymymymynymynxoynyoypxoyqxqwswuuutw m1332,1260,gcfcgcgbiciajbjbjajbjajbjaibhbeecfbiakbmapcsduhwjylykxkykylxkyjykxixiyhwhxixhx m1120,1280,rbqbpaoaoboaoaoanananananamamakbjahbgcdecfbhbhbiajbkakakakalalalalalamamamamanamananboanaoaoapboapapcrctdvgwixlymymymymynynynynyoynyoxoypypxqyswsxtwuuvuwsxsxqypxqyoypxoynynynynymymylylykylykxjykyjxjyixhwgvfvdtdtc m684,1052,rxrwqxqxqxpyoxoyoyoxoypxoyoxoypxqxqxqxrxqx m1732,1080,mxmymxlxmylxlxlxkykxkxjxjxiwixiwix m1092,1118,cfdfcedfdecfcgcfbhbjakalanaobpbscsduduevdugwtuyoypxpypypynxmymylykykykykxkylylykyl f876,1068,vevewfwgxixiykylymymyoxpypxrxrwswsvuvuvu m990,1058,qrqqprorosnsmslskskrjririqhpgphogngngmglhkgkhjhjihiijhkglglgmgnhogphphqirh m979,1090,lsjriqgohnglhjihkgmhogqirjslsnrqprnrlsjrhpgngliijhmgpgrjrlsoqqnskriqgnhjjhngqjslqqmsiqhkkhrjpq m1336,1114,wgwgwfvfwfvfwgxhwhyjxkylymxoypwswrxswtvswtxqxqxrdsapbobpapbpapboananbnalamakbkakbjakbkajbkak f1588,1080,deeececfcgbhbiajbjakalalamananapbpbscscsduduevev m1480,1058,qrqqprorosnsmslskskrjririqhpgphogngngmglhkgkhjhjihiijhkglglgmgnhogphphqirh m1469,1088,lsjriqgohnglhjihkgmhogqirjslsnrqprnrlsjrhpgngliijhmgpgrjrlsoqqnskriqgnhjjhngqjslqqmsiqhkkhrjpq m1128,1296,gwfwgwgxixhxjykymxnypyqxtwuvwsypxitdudxiypwstvuvwtxryoxjxhvetctdxgxjwrtwwqvftcrbqboamakajbjajbiahbib m1016,1636,xixixhxhwgwfwfvfxgwgxhxhxjyjxlymypxqxpyoykxjxiyixjymypxqxrwswswswsxtwswrxrxr m1430,1622,amamamamalbmalamananaoaobnapaoaobmakakajblakalalamamanboapaoanbnaoanan m1052,1640,vtvtwtvtwswswsxrwrxrxqxpxpyoxoynymxmymymxlykxjxhwhxhwgvfwgvevfueveudue f1312,1736,bpapbpboanaobmamakblajbjbjbi f988,1588,dufvgx f1004,1568,eufwhw f1021,1548,eugwiw f1044,1532,gugwiw f1070,1516,gvhvjw f1097,1505,huiwjw f1127,1495,hvjwkv f1154,1490,jvjvkw f1180,1489,jvkvlw f1203,1489,lvkvlw f1220,1492,lwlvmv f1236,1496,mvmwmv f1252,1492,nwnvmv f1269,1489,nvovnw f1292,1488,pvownv f1318,1488,pvpvow f1344,1493,rvpvow f1372,1501,rvqvpw f1397,1511,svrwpv f1421,1525,tvrvqw f1443,1540,tuswrw f1457,1560,uutwrw f1472,1580,vutvsx m806,1764,nymynymymymylykxgwbsbqaoanaoaobpapbqbqaqbqbrbqaqbqbrbqbqbraqbqbrbrbqbrbrbrbqbsbrcrbrbrbrbscrbrbr m796,1872,brbqbqbrbqbsctdtduduevfvgxixixkykymymyoxnypypxpyqxrxqxsxrwsxtwswtvtwuvtvuvuvvvuuvuvuwtwtwswswsxrxrxqxqyqxqxpyqxpypyoxoyoyoyoynxnyoynymynynynymymynymxmylymymylylylylylxkykylykyjxkyjxjyjxixiyiwhxhxgwgwgwfvfwfveveveuevdtdududtctcsctcscscsbrcrbrbrbqbqbpapbpananalalakbkajaibhbhcgbgchb m2008,2040,bhchbhbhchbgbhchbhbhbichbhbibhbibibhbibibibhbibhbhchbhcgbhbibhbjajbkakakbidfhbkblalalalblala";
+
+  /* Decode strokes. ink: 0 = pen lifted, 1 = main line, 2 = fine line. */
+  var X=[],Y=[],ink=[];
+  function lift(x,y){ /* carry the lifted pen to the next stroke */
+    var n=X.length-1,px=X[n],py=Y[n],j=Math.ceil(Math.hypot(x-px,y-py)/60),i;
+    for(i=1;i<j;i++){X.push(px+(x-px)*i/j);Y.push(py+(y-py)*i/j);ink.push(0)}
+  }
+  FACE.split(' ').forEach(function(s){
+    var m=s.match(/^([fm])(\d+),(\d+),(.*)$/),x=+m[2],y=+m[3],k=m[1]==='f'?2:1,i;
+    if(X.length)lift(x,y);
+    X.push(x);Y.push(y);ink.push(0);
+    for(i=0;i<m[4].length;i+=2){x+=m[4].charCodeAt(i)-109;y+=m[4].charCodeAt(i+1)-109;X.push(x);Y.push(y);ink.push(k)}
+  });
+  lift(X[0],Y[0]); /* close the loop so the series stays smooth */
+  var N=X.length,C=SIZE/2;
+
+  /* Fourier series of the whole path, largest circles first. */
+  var arms=[],f,i;
+  for(f=-TERMS;f<=TERMS;f++){
+    var re=0,im=0;
+    for(i=0;i<N;i++){var a=-2*Math.PI*f*i/N,c=Math.cos(a),s=Math.sin(a),u=X[i]-C,v=Y[i]-C;re+=u*c-v*s;im+=u*s+v*c}
+    arms.push({f:f,re:re/N,im:im/N,r:Math.hypot(re,im)/N});
+  }
+  arms.sort(function(p,q){return q.r-p.r});
+
+  var cv=box.querySelectorAll('canvas'),line=cv[0].getContext('2d'),rig=cv[1].getContext('2d');
+  var k,ox,oy,dpr,done=0,start=0,over=false;
+  function fit(){
+    dpr=Math.min(window.devicePixelRatio||1,2);
+    var w=box.clientWidth,h=box.clientHeight,size=Math.min(h*.66,w*1.15,620);
+    for(var i=0;i<2;i++){cv[i].width=w*dpr;cv[i].height=h*dpr}
+    k=size/SIZE*dpr;ox=(w*dpr-SIZE*k)/2;oy=(h*dpr-SIZE*k)*.44;
+    line.lineCap=line.lineJoin='round';
+    var upto=done;done=0;draw(upto);
+  }
+  function draw(upto){
+    for(var i=Math.max(done,1);i<upto;){
+      var kind=ink[i];
+      if(!kind){i++;continue}
+      line.beginPath();line.moveTo(ox+X[i-1]*k,oy+Y[i-1]*k);
+      for(;i<upto&&ink[i]===kind;i++)line.lineTo(ox+X[i]*k,oy+Y[i]*k);
+      line.strokeStyle=kind===1?'#d8b36e':'#87704a';line.lineWidth=(kind===1?1.7:1)*dpr;line.stroke();
+    }
+    done=Math.max(done,upto);
+  }
+  function machine(t,alpha){
+    rig.clearRect(0,0,cv[1].width,cv[1].height);
+    if(alpha<=0)return;
+    var x=C,y=C,p=Math.min(t,N-1),i=Math.floor(p),j=Math.min(i+1,N-1),pts=[[x,y]];
+    rig.lineWidth=dpr;rig.strokeStyle='rgba(143,185,186,'+.2*alpha+')';
+    arms.forEach(function(a){
+      if(a.r*k>1.5*dpr){rig.beginPath();rig.arc(ox+x*k,oy+y*k,a.r*k,0,7);rig.stroke()}
+      var q=2*Math.PI*a.f*p/N,c=Math.cos(q),s=Math.sin(q);
+      x+=a.re*c-a.im*s;y+=a.re*s+a.im*c;pts.push([x,y]);
+    });
+    x=X[i]+(X[j]-X[i])*(p-i);y=Y[i]+(Y[j]-Y[i])*(p-i);pts.push([x,y]); /* the pen itself */
+    rig.strokeStyle='rgba(243,241,234,'+.34*alpha+')';rig.beginPath();
+    pts.forEach(function(q,n){rig[n?'lineTo':'moveTo'](ox+q[0]*k,oy+q[1]*k)});rig.stroke();
+    var gx=ox+x*k,gy=oy+y*k,g=rig.createRadialGradient(gx,gy,0,gx,gy,14*dpr);
+    g.addColorStop(0,'rgba(255,236,196,'+.95*alpha+')');g.addColorStop(.18,'rgba(216,179,110,'+.55*alpha+')');g.addColorStop(1,'rgba(216,179,110,0)');
+    rig.fillStyle=g;rig.beginPath();rig.arc(gx,gy,14*dpr,0,7);rig.fill();
+  }
+  function frame(now){
+    if(over)return;
+    start=start||now;
+    var t=Math.min((now-start)/DRAW,1),e=.5*t+.5*t*t*(3-2*t);
+    draw(Math.floor(e*N)+(t===1?1:0));
+    machine(e*N,t<1?Math.min(1,t*12):1-Math.min(1,(now-start-DRAW)/350));
+    if(now-start>DRAW+HOLD)leave();else requestAnimationFrame(frame);
+  }
+  function leave(){
+    if(over)return;over=true;
+    root.classList.add('intro-out');
+    ['keydown','wheel','touchmove'].forEach(function(n){removeEventListener(n,leave)});
+    removeEventListener('resize',fit);
+    setTimeout(function(){root.classList.remove('intro');box.remove()},FADE);
+    setTimeout(function(){root.classList.remove('intro-out')},1300);
+  }
+  box.addEventListener('click',leave);
+  ['keydown','wheel','touchmove'].forEach(function(n){addEventListener(n,leave,{passive:true})});
+  addEventListener('resize',fit);
+  fit();requestAnimationFrame(frame);
+})();
+</script>
 <a class="skip" href="#main">Skip to content</a>
 <button class="menu-btn" id="menuBtn" aria-expanded="false" aria-controls="overlay">MENU</button>
 <div class="overlay" id="overlay"><nav aria-label="Sections">
