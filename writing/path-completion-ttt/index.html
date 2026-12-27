@@ -39,6 +39,15 @@ th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line)}
 th{color:var(--gold);font-weight:500}
 td{color:var(--muted)}
 @media(max-width:480px){pre{font-size:12px;padding:14px}}
+figure.iso svg{max-width:500px;margin:0 auto}
+.iso text{font-family:var(--mono);font-size:14.5px;fill:var(--fg)}
+.iso text.m{fill:var(--muted)}.iso text.g{fill:var(--gold)}.iso text.d{fill:var(--bg);font-weight:600}
+.iso path{stroke:var(--bg);stroke-width:1;stroke-linejoin:round}
+.iso .t{fill:color-mix(in srgb,var(--fg) 40%,var(--bg))}.iso .l{fill:color-mix(in srgb,var(--fg) 25%,var(--bg))}.iso .r{fill:color-mix(in srgb,var(--fg) 14%,var(--bg))}
+.iso .f.t{fill:color-mix(in srgb,var(--fg) 13%,var(--bg))}.iso .f.l{fill:color-mix(in srgb,var(--fg) 9%,var(--bg))}.iso .f.r{fill:color-mix(in srgb,var(--fg) 6%,var(--bg))}
+.iso .c.t{fill:var(--gold)}.iso .c.l{fill:color-mix(in srgb,var(--gold) 68%,var(--bg))}.iso .c.r{fill:color-mix(in srgb,var(--gold) 45%,var(--bg))}
+.iso .p{fill:none;stroke:var(--bg);stroke-width:2.4}
+.iso .k{fill:none;stroke:var(--muted);stroke-width:1.2}.iso .kd{fill:none;stroke:var(--muted);stroke-width:1.2;stroke-dasharray:4 4}
 </style>
 </head>
 <body>
@@ -47,15 +56,9 @@ td{color:var(--muted)}
 <article>
 <h1>Async Filesystem Path Completion Without Stale Popups</h1>
 <p class="by">Samarth Yadav · <time datetime="2026-11-20">20 November 2026</time></p>
-<p>Typing <code>./src/</code> in a config file should offer the contents of <code>src</code>. In the terminal editor ttt, autocomplete came from language servers only, so paths in JSON, shell scripts or plain text got nothing. I added filesystem path completion in <a href="https://github.com/eugenioenko/ttt/commit/77f2cb6172a006a48fe0cfd1996f7a393e01e44f">#1668</a>, closing issue #1537. The interesting part isn't listing a directory. It's deciding when a result is still allowed to appear.</p>
-<h2>Scope: explicit paths only</h2>
-<p>The feature is deliberately narrow. <code>explicitPath</code> accepts a token only if it is absolute, starts with <code>./</code>, or starts with <code>../</code>. A bare word like <code>src/</code> is ignored, as is a leading <code>//</code> on non-Windows systems.</p>
-<p>That restriction acts as the false-positive control. Prose, URLs and division signs contain slashes constantly; requiring an explicit marker keeps the popup from opening on them. The cost is that <code>src/</code> without a leading <code>./</code> gets no help: predictability over coverage. The setting <code>autocomplete.pathCompletion</code> (on by default) switches the feature off.</p>
-<h2>Finding the token</h2>
-<p>Parsing happens in <code>splitPathCompletion</code> on the runes before the cursor, not the whole line. It first looks for the nearest unclosed quote, covering single, double and backtick, and tries the text after it as a path. If that fails, it walks back to a token boundary, where a boundary is whitespace or one of <code>"'</code>([{=,;&lt;&gt;)]}`.</p>
-<p>The quote matters for filtering as well. Unquoted, a file name containing a boundary character would break the token, so those entries are skipped. Quoted, entries containing that same quote character are skipped instead. On Windows, matching is case-insensitive.</p>
-<h2>The target is the contract</h2>
-<p>Everything asynchronous hangs off one struct:</p>
+<p>Type <code>./src/</code> in a JSON file in the terminal editor ttt and nothing happened. Autocomplete came from language servers only, so paths in config files, shell scripts or plain text got no help. I added filesystem path completion in <a href="https://github.com/eugenioenko/ttt/commit/77f2cb6172a006a48fe0cfd1996f7a393e01e44f">#1668</a>, closing issue #1537.</p>
+<p>Listing the directory and opening a popup with the names is easy. By the time <code>os.ReadDir</code> returns, though, you may have typed another character, moved the cursor or switched files, and the popup would offer names for a place you have left.</p>
+<h2>One struct decides whether a result is stale</h2>
 <pre><code class="language-go">type pathCompletionTarget struct {
     buf              *buffer.Buffer
     line, start, col int
@@ -65,34 +68,28 @@ td{color:var(--muted)}
     quote            rune
 }
 </code></pre>
-<p>It holds only comparable fields, so it can be compared with <code>==</code>. <code>version</code> is the buffer's edit counter. Any keystroke, undo or paste changes it, so a target captured earlier cannot equal one computed now.</p>
-<figure><svg viewBox="0 0 680 214" role="img" aria-label="Path completion pipeline with target equality checks at every stage" xmlns="http://www.w3.org/2000/svg"><title>Path completion pipeline with target equality checks at every stage</title><style>text{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px;fill:#f3f1ea}.m{fill:#b7c0c2}.g{fill:#d8b36e}.s{font-size:11.5px}.b{font-weight:600}</style><defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#b7c0c2"/></marker></defs><rect x="10" y="40" width="108" height="58" rx="8" fill="rgba(255,255,255,.04)" stroke="#d8b36e"/><text x="64.0" y="64" class="b" text-anchor="middle">keystroke</text><text x="64.0" y="84" class="m s" text-anchor="middle">capture target</text><line x1="120" y1="69" x2="145" y2="69" stroke="#b7c0c2" stroke-width="1.5" marker-end="url(#ar)"/><rect x="148" y="40" width="108" height="58" rx="8" fill="rgba(255,255,255,.04)" stroke="rgba(255,255,255,.28)"/><text x="202.0" y="64" class="b" text-anchor="middle">debounce</text><text x="202.0" y="84" class="m s" text-anchor="middle">task</text><line x1="258" y1="69" x2="283" y2="69" stroke="#b7c0c2" stroke-width="1.5" marker-end="url(#ar)"/><rect x="286" y="40" width="108" height="58" rx="8" fill="rgba(255,255,255,.04)" stroke="rgba(255,255,255,.28)"/><text x="340.0" y="64" class="b" text-anchor="middle">LSP request</text><text x="340.0" y="84" class="m s" text-anchor="middle">no items?</text><line x1="396" y1="69" x2="421" y2="69" stroke="#b7c0c2" stroke-width="1.5" marker-end="url(#ar)"/><rect x="424" y="40" width="108" height="58" rx="8" fill="rgba(255,255,255,.04)" stroke="rgba(255,255,255,.28)"/><text x="478.0" y="64" class="b" text-anchor="middle">ReadDir</text><text x="478.0" y="84" class="m s" text-anchor="middle">background task</text><line x1="534" y1="69" x2="559" y2="69" stroke="#b7c0c2" stroke-width="1.5" marker-end="url(#ar)"/><rect x="562" y="40" width="108" height="58" rx="8" fill="rgba(255,255,255,.04)" stroke="#d8b36e"/><text x="616.0" y="64" class="b" text-anchor="middle">popup</text><text x="616.0" y="84" class="m s" text-anchor="middle">target ==?</text><rect x="10" y="138" width="660" height="64" rx="8" fill="rgba(216,179,110,.06)" stroke="#d8b36e" stroke-dasharray="5 4"/><text x="26" y="162" class="g" text-anchor="start">pathCompletionTarget{ buf, line, col, version, dir, prefix, separator, quote }</text><text x="26" y="184" class="m s" text-anchor="start">recomputed from live state; compared with == at debounce, callback and popup</text><line x1="80" y1="138" x2="80" y2="102" stroke="#d8b36e" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#ar)"/><line x1="342" y1="138" x2="342" y2="102" stroke="#d8b36e" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#ar)"/><line x1="616" y1="138" x2="616" y2="102" stroke="#d8b36e" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#ar)"/><text x="340" y="22" class="m s" text-anchor="middle">a mismatch at any check drops the result</text></svg><figcaption>Every hop re-derives the target and compares it with the captured one. A mismatch means the world moved on, so the result is dropped.</figcaption></figure>
-
-<p>The read goes through a background task:</p>
+<p>It holds only comparable fields, so it can be compared with <code>==</code>. <code>version</code> comes from the buffer and changes with its text, so a target captured before an edit cannot equal one computed after it.</p>
+<figure class="iso"><svg viewBox="0 0 360 372" role="img" aria-labelledby="pc-t pc-d" xmlns="http://www.w3.org/2000/svg"><title id="pc-t">A directory read whose result is dropped</title><desc id="pc-d">Two columns over time. The captured target has version 7. While os.ReadDir runs the user types and the live version becomes 8. The callback compares the two, finds them different and shows no popup.</desc><text x="20.0" y="24.0" class="m">captured</text><text x="212.0" y="24.0" class="m">live editor</text><rect x="12" y="38" width="150" height="66" rx="6" fill="none" stroke="var(--muted)"/><text x="22.0" y="59.0">target</text><text x="22.0" y="78.0" class="m">col 6</text><text x="22.0" y="97.0" class="m">version 7</text><rect x="204" y="38" width="144" height="66" rx="6" fill="none" stroke="var(--muted)"/><text x="214.0" y="59.0">./src/</text><text x="214.0" y="78.0" class="m">col 6</text><text x="214.0" y="97.0" class="m">version 7</text><path class="k" d="M87.0 104.0L87.0 140.0"/><path class="k" d="M87.0 190.0L87.0 252.0"/><rect x="12" y="140" width="150" height="50" rx="6" fill="none" stroke="var(--muted)"/><text x="22.0" y="161.0">os.ReadDir</text><text x="22.0" y="180.0" class="m">background task</text><rect x="204" y="140" width="144" height="66" rx="6" fill="none" stroke="var(--muted)"/><text x="214.0" y="161.0">types m</text><text x="214.0" y="180.0" class="m">col 7</text><text x="214.0" y="199.0" class="m">version 8</text><path class="k" d="M276.0 104.0L276.0 140.0"/><path class="k" d="M276.0 206.0L276.0 252.0"/><rect x="12" y="252" width="336" height="50" rx="6" fill="none" stroke="var(--gold)"/><text x="22.0" y="273.0" class="g">currentPathCompletionTarget()</text><text x="22.0" y="292.0" class="g">  == target</text><path class="k" d="M180.0 302.0L180.0 324.0"/><text x="180.0" y="344.0" text-anchor="middle">false: no popup</text></svg><figcaption>The callback recomputes the target from the live editor. One keystroke during the read changes <code>version</code>, so <code>==</code> fails and the items are dropped.</figcaption></figure>
+<p>The read goes through a background task, and its callback does the comparison:</p>
 <pre><code class="language-go">a.completion.pathRead.Schedule(func(ctx context.Context) ([]ui.CompletionItem, error) {
     return readPathCompletions(ctx, target)
 }, func(items []ui.CompletionItem, err error) {
-    if err == nil &amp;&amp; len(items) &gt; 0 &amp;&amp; !a.IsAutocompleteActive() &amp;&amp;
-        a.currentPathCompletionTarget() == target {
+    if err == nil &amp;&amp; len(items) &gt; 0 &amp;&amp; !a.IsAutocompleteActive() &amp;&amp; a.currentPathCompletionTarget() == target {
         a.showPathCompletions(target, items)
     }
 })
 </code></pre>
-<p>The completion callback re-derives the target from live editor state and compares. If the user typed, moved the cursor or switched files while <code>os.ReadDir</code> was running, the comparison fails and nothing is shown. There is no flag to forget to reset and no sequence number to keep in sync; staleness is a pure function of current state.</p>
-<p>Inside the read loop, <code>ctx.Err()</code> is checked on every entry, and <code>CloseAutocomplete</code> calls <code>Stop()</code> on the task, so a large directory doesn't keep working for a popup that was dismissed.</p>
-<h2>Coexisting with the language server</h2>
-<p>Path completion runs only when the language server has nothing to offer. After an LSP reply, <code>RequestCompletions</code> checks <code>!a.IsAutocompleteActive()</code> before requesting paths, and when no server is configured it requests paths directly. A real server's suggestions always win.</p>
-<p><code>ShowAutocomplete</code> clears <code>pathPopup</code>, and <code>RefreshAutocomplete</code> dismisses a path popup the moment its target no longer matches. That second hook is what removes the popup when you keep typing past the point where it was valid.</p>
-<h2>Directories chain</h2>
-<p>Selecting a directory inserts its name plus the separator, and then immediately requests completions again at the new cursor position. Typing <code>./</code>, selecting <code>internal/</code>, and seeing the next level takes no extra keystroke. The edit goes through <code>applyRuneTextEdits</code>, so it is a normal undoable buffer change.</p>
-<h2>Trade-offs</h2>
-<p><strong>Reading on every trigger.</strong> There is no directory cache. A cache would need invalidation on filesystem changes, which is more machinery than a read of one directory justifies. The cost is a read per popup, bounded by cancellation.</p>
-<p><strong>Version in the target.</strong> Including <code>version</code> makes the guard strict: even an edit elsewhere in the same line invalidates a pending result. That causes occasional unnecessary drops. Dropping a result is cheap; showing a wrong one is not.</p>
-<p><strong>Symlinks.</strong> A symlink is treated as a directory only if <code>os.Stat</code> says so, which costs one extra call per symlink entry.</p>
-<h2>Tests</h2>
-<p>The suite has three tests: completion that continues from the workspace and undoes cleanly, a pending result discarded when the cursor moved plus the setting toggle, and token splitting for quoted paths.</p>
-<h2>Limitation</h2>
-<p>Matching is prefix-only and case-sensitive off Windows. Fuzzy matching would be a natural extension, but it would also mean ranking, and ranking would have to be reconciled with how LSP items are ordered in the same popup. That interaction would need designing before any code is written.</p>
+<p>There is no flag to forget to reset and no sequence number to keep in sync. The same comparison runs after the debounce, when the popup refreshes, and once more when you pick an item.</p>
+<p>It is stricter than it needs to be. An edit anywhere in the buffer drops a pending result, even one that has nothing to do with the path. I accepted that, since the cost is one more directory read. There is no cache either; <code>CloseAutocomplete</code> stops the task, and the read loop checks <code>ctx.Err()</code> on every entry.</p>
+<h2>Only <code>./</code>, <code>../</code> and absolute paths</h2>
+<p><code>explicitPath</code> ignores a bare <code>src/</code>. Prose and URLs contain slashes constantly, and requiring an explicit marker keeps the popup from opening on them. A leading <code>//</code> is rejected outside Windows, which is why <code>https://example.com/page</code> stays quiet. Anyone who writes <code>src/</code> without the <code>./</code> gets nothing.</p>
+<h2>Bob's files</h2>
+<p>Unquoted, a path ends at whitespace or a bracket. Quoted, it can contain both, so <code>splitPathCompletion</code> walks back from the cursor and tries the text after each kind of quote until one gives an explicit path. The test for it is <code>open("./with Bob's files/fi</code>. The apostrophe is the nearest quote, but <code>s files/fi</code> isn't an explicit path, so it carries on to the double quote.</p>
+<p>File names that would break the token are left out of the list: names with spaces when there is no quote, or names containing the quote character when there is.</p>
+<h2>The language server goes first</h2>
+<p>Paths are requested only if the server's reply opened no popup, or if no server is configured for the file. Selecting a directory inserts its name plus the separator and requests completions again, so <code>./</code>, <code>internal/</code> and the next level need no extra keystroke. Each selection is a normal edit and undoes like one.</p>
+<h2>I haven't run it on Windows</h2>
+<p>The code has Windows branches for separators and case-insensitive matching. I never ran them on Windows, and the PR says so. Everywhere else, matching is prefix-only and case-sensitive, so <code>./Src</code> won't find <code>src</code>. On macOS, where the default filesystem ignores case, that will look like a bug.</p>
 </article>
 </main>
 </body>

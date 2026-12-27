@@ -39,6 +39,15 @@ th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line)}
 th{color:var(--gold);font-weight:500}
 td{color:var(--muted)}
 @media(max-width:480px){pre{font-size:12px;padding:14px}}
+figure.iso svg{max-width:500px;margin:0 auto}
+.iso text{font-family:var(--mono);font-size:14.5px;fill:var(--fg)}
+.iso text.m{fill:var(--muted)}.iso text.g{fill:var(--gold)}.iso text.d{fill:var(--bg);font-weight:600}
+.iso path{stroke:var(--bg);stroke-width:1;stroke-linejoin:round}
+.iso .t{fill:color-mix(in srgb,var(--fg) 40%,var(--bg))}.iso .l{fill:color-mix(in srgb,var(--fg) 25%,var(--bg))}.iso .r{fill:color-mix(in srgb,var(--fg) 14%,var(--bg))}
+.iso .f.t{fill:color-mix(in srgb,var(--fg) 13%,var(--bg))}.iso .f.l{fill:color-mix(in srgb,var(--fg) 9%,var(--bg))}.iso .f.r{fill:color-mix(in srgb,var(--fg) 6%,var(--bg))}
+.iso .c.t{fill:var(--gold)}.iso .c.l{fill:color-mix(in srgb,var(--gold) 68%,var(--bg))}.iso .c.r{fill:color-mix(in srgb,var(--gold) 45%,var(--bg))}
+.iso .p{fill:none;stroke:var(--bg);stroke-width:2.4}
+.iso .k{fill:none;stroke:var(--muted);stroke-width:1.2}.iso .kd{fill:none;stroke:var(--muted);stroke-width:1.2;stroke-dasharray:4 4}
 </style>
 </head>
 <body>
@@ -47,14 +56,12 @@ td{color:var(--muted)}
 <article>
 <h1>A Timeout Is Not a Read Error: Classifying Failures in Telegraf's http_response Input</h1>
 <p class="by">Samarth Yadav · <time datetime="2026-12-07">7 December 2026</time></p>
-<p>Monitoring checks are only as useful as their failure categories. Telegraf's <code>http_response</code> input reports a <code>result</code> tag and a numeric <code>result_code</code> for every probe, so dashboards and alerts can distinguish a slow server from a broken one. I fixed a case where those categories lied. The change is <a href="https://github.com/influxdata/telegraf/commit/f31182a3c03a0f6683224e1883d3ea56d2c54d79">#20262</a>, closing issue #16614.</p>
-<h2>The failure mode</h2>
-<p>Picture a server that answers <code>200 OK</code>, flushes some of the body, then hangs. The client's response timeout fires while reading the body. Before the fix, that read error took the generic path through <code>setBodyReadError</code>, so the probe reported <code>body_read_error</code> (code 2). The documented meaning of <code>timeout</code> (code 4) was narrower: the plugin timed out while waiting for the connection to complete.</p>
-<p>Those two results point operators in different directions. A <code>timeout</code> says the endpoint is slow or unreachable; <code>body_read_error</code> suggests a malformed or oversized body. A stalled body is the first kind of problem reported as the second kind.</p>
-<figure><svg viewBox="0 0 680 252" role="img" aria-label="Timeline of a request whose body read times out, classified before and after the fix" xmlns="http://www.w3.org/2000/svg"><title>Timeline of a request whose body read times out, classified before and after the fix</title><style>text{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px;fill:#f3f1ea}.m{fill:#b7c0c2}.g{fill:#d8b36e}.s{font-size:11.5px}.b{font-weight:600}</style><defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#b7c0c2"/></marker></defs><line x1="30" y1="50" x2="650" y2="50" stroke="#b7c0c2" stroke-width="1.5" marker-end="url(#ar)"/><text x="650" y="36" class="m s" text-anchor="end">time</text><circle cx="60" cy="50" r="6" fill="#d8b36e"/><text x="60" y="28" class="b" text-anchor="middle">request</text><text x="60" y="74" class="m s" text-anchor="middle">sent</text><circle cx="250" cy="50" r="6" fill="#d8b36e"/><text x="250" y="28" class="b" text-anchor="middle">headers</text><text x="250" y="74" class="m s" text-anchor="middle">200 OK + partial body</text><circle cx="560" cy="50" r="6" fill="#d8b36e"/><text x="560" y="28" class="b" text-anchor="middle">deadline</text><text x="560" y="74" class="m s" text-anchor="middle">response_timeout</text><rect x="250" y="90" width="310" height="18" rx="8" fill="rgba(248,113,113,.18)" stroke="none"/><text x="405" y="103" class="s" text-anchor="middle">server stalls on the body</text><text x="10" y="148" class="m" text-anchor="start">before</text><rect x="80" y="128" width="570" height="34" rx="8" fill="rgba(255,255,255,.04)" stroke="#F87171"/><text x="94" y="150" class="" text-anchor="start">result = body_read_error   result_code = 2</text><text x="10" y="200" class="m" text-anchor="start">after</text><rect x="80" y="180" width="570" height="56" rx="8" fill="rgba(255,255,255,.04)" stroke="#4ADE80"/><text x="94" y="202" class="" text-anchor="start">result = timeout   result_code = 4</text><text x="94" y="224" class="m s" text-anchor="start">http_response_code = 200 kept (headers arrived)</text></svg><figcaption>The same request, classified before and after. The headers arrived, so the status code is real data and should be kept.</figcaption></figure>
-
-<h2>The fix is a predicate</h2>
-<p>Go's <code>net/http</code> surfaces timeouts as errors that implement <code>net.Error</code>. The plugin already used that in <code>setError</code>; I pulled the check into a helper so the body-read path could share it:</p>
+<p>Point Telegraf's <code>http_response</code> input at a server that answers <code>200 OK</code>, flushes some of the body, then hangs. When <code>response_timeout</code> fires, the probe reports <code>body_read_error</code>, result code 2. If the same server hangs before sending headers, the probe reports <code>timeout</code>, code 4.</p>
+<p>Those two results point operators in different directions. A <code>timeout</code> says the endpoint is slow or unreachable; <code>body_read_error</code> suggests a malformed or oversized body. With <code>response_string_match</code> set, the stalled probe also reported a failed match, for a body that never finished arriving. I fixed this in <a href="https://github.com/influxdata/telegraf/commit/f31182a3c03a0f6683224e1883d3ea56d2c54d79">#20262</a>, closing issue #16614.</p>
+<figure class="iso"><svg viewBox="0 0 360 412" role="img" aria-labelledby="tg-t tg-d" xmlns="http://www.w3.org/2000/svg"><title id="tg-t">Fields written for a stalled body, before and after the fix</title><desc id="tg-d">Two stacks of slabs, bottom written first. Both start with response_time and http_response_code 200. Before the fix the next writes are result_code 2 and content_length. After it, a single write sets result_code 4.</desc><text x="8.0" y="16.0" class="m">before</text><path class="t" d="M82.0 134.0L135.7 165.0L82.0 196.0L28.3 165.0z"/><path class="l" d="M28.3 165.0L82.0 196.0L82.0 220.0L28.3 189.0z"/><path class="r" d="M135.7 165.0L82.0 196.0L82.0 220.0L135.7 189.0z"/><path class="k" d="M135.7 177.0L166.0 177.0"/><text x="172.0" y="182.0">response_time</text><path class="t" d="M82.0 104.0L135.7 135.0L82.0 166.0L28.3 135.0z"/><path class="l" d="M28.3 135.0L82.0 166.0L82.0 190.0L28.3 159.0z"/><path class="r" d="M135.7 135.0L82.0 166.0L82.0 190.0L135.7 159.0z"/><path class="k" d="M135.7 147.0L166.0 147.0"/><text x="172.0" y="152.0">http_response_code</text><path class="t" d="M82.0 74.0L135.7 105.0L82.0 136.0L28.3 105.0z"/><path class="l" d="M28.3 105.0L82.0 136.0L82.0 160.0L28.3 129.0z"/><path class="r" d="M135.7 105.0L82.0 136.0L82.0 160.0L135.7 129.0z"/><path class="k" d="M135.7 117.0L166.0 117.0"/><text x="172.0" y="122.0">result_code = 2</text><path class="t" d="M82.0 44.0L135.7 75.0L82.0 106.0L28.3 75.0z"/><path class="l" d="M28.3 75.0L82.0 106.0L82.0 130.0L28.3 99.0z"/><path class="r" d="M135.7 75.0L82.0 106.0L82.0 130.0L135.7 99.0z"/><path class="k" d="M135.7 87.0L166.0 87.0"/><text x="172.0" y="92.0">content_length</text><text x="8.0" y="232.0" class="m">after</text><path class="t" d="M82.0 320.0L135.7 351.0L82.0 382.0L28.3 351.0z"/><path class="l" d="M28.3 351.0L82.0 382.0L82.0 406.0L28.3 375.0z"/><path class="r" d="M135.7 351.0L82.0 382.0L82.0 406.0L135.7 375.0z"/><path class="k" d="M135.7 363.0L166.0 363.0"/><text x="172.0" y="368.0">response_time</text><path class="t" d="M82.0 290.0L135.7 321.0L82.0 352.0L28.3 321.0z"/><path class="l" d="M28.3 321.0L82.0 352.0L82.0 376.0L28.3 345.0z"/><path class="r" d="M135.7 321.0L82.0 352.0L82.0 376.0L135.7 345.0z"/><path class="k" d="M135.7 333.0L166.0 333.0"/><text x="172.0" y="338.0">http_response_code</text><path class="t c" d="M82.0 260.0L135.7 291.0L82.0 322.0L28.3 291.0z"/><path class="l c" d="M28.3 291.0L82.0 322.0L82.0 346.0L28.3 315.0z"/><path class="r c" d="M135.7 291.0L82.0 322.0L82.0 346.0L135.7 315.0z"/><path class="k" d="M135.7 303.0L166.0 303.0"/><text x="172.0" y="308.0" class="g">result_code = 4</text></svg><figcaption>Each slab is a write to <code>fields</code>, oldest at the bottom. The fix changes what lands on top of the status code and leaves the slabs below it alone.</figcaption></figure>
+<h2>Every read error went to <code>setBodyReadError</code></h2>
+<p>Once <code>httpClient.Do</code> returns, <code>httpGather</code> reads the body with <code>io.ReadAll</code>. Any error from that read took the same path. Relabelling the whole branch as <code>timeout</code> would have been a shorter patch and a wrong one, because a connection that drops halfway through the body is also a read error and no deadline has passed.</p>
+<p>The plugin already knew how to recognise a timeout in <code>setError</code>. I pulled the check into a helper so the body-read path could share it:</p>
 <pre><code class="language-go">func getTimeoutError(err error) net.Error {
     var timeoutError net.Error
     if errors.As(err, &amp;timeoutError) &amp;&amp; timeoutError.Timeout() {
@@ -63,8 +70,7 @@ td{color:var(--muted)}
     return nil
 }
 </code></pre>
-<p>Using <code>errors.As</code> rather than a type assertion matters. Errors from the HTTP stack are routinely wrapped, and a direct assertion on the outer value would miss a timeout buried one layer down.</p>
-<p>At the body read, the order of checks is the whole change:</p>
+<p><code>errors.As</code> also finds a timeout wrapped inside another error, which a direct type assertion would miss. The body-read branch now asks this question first:</p>
 <pre><code class="language-go">} else if err != nil {
     if getTimeoutError(err) != nil {
         h.Log.Debugf(&quot;Timeout while reading body of HTTP Response from %s: %s&quot;, cl.address, err.Error())
@@ -75,28 +81,28 @@ td{color:var(--muted)}
     return fields, tags, nil
 }
 </code></pre>
-<p>Timeout is tested before the generic branch. It returns <code>nil</code> as the gather error, the same as the other classified results: this is a measurement outcome, not a plugin failure, and Telegraf shouldn't log it as one.</p>
-<h2>Keeping the status code</h2>
-<p>At that point the fields map already contains <code>http_response_code</code>, because headers arrived. The new branch deliberately doesn't clear it, and the README now says so: the field is present if the headers arrived. A user can therefore separate "no headers within the deadline" from "headers fine, body stalled" by whether <code>http_response_code</code> exists, without needing a new result category.</p>
-<p>A distinct code such as <code>body_timeout</code> was the alternative. Result codes are a public contract that downstream dashboards map, so a new one changes alert semantics for everyone. Reusing <code>timeout</code> and relying on a field that is present or absent is backward compatible.</p>
-<h2>Testing a stall</h2>
-<p>The test's server is the interesting part.</p>
+<p>It returns <code>nil</code> as the gather error, the same as the other classified results. The probe worked; the endpoint was slow.</p>
+<h2><code>http_response_code</code> tells you which timeout it was</h2>
+<p>By this point <code>fields</code> already contains <code>http_response_code</code>, because headers arrived. I left it there and documented it in the README. A user can separate "no headers within the deadline" from "headers fine, body stalled" by whether the field exists.</p>
+<p>I could have added a <code>body_timeout</code> code. Dashboards map these numbers, so a new one would mean every existing alert on code 4 misses stalled bodies until someone edits it. Reusing <code>timeout</code> has a cost too: anyone alerting on <code>body_read_error</code> to catch slow bodies will see those probes move.</p>
+<h2><code>Flush</code> makes the test honest</h2>
 <pre><code class="language-go">ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
     w.WriteHeader(http.StatusOK)
-    io.WriteString(w, &quot;partial response&quot;)
-    http.NewResponseController(w).Flush()
+    if _, err := io.WriteString(w, &quot;partial response&quot;); err != nil {
+        t.Errorf(&quot;writing partial response: %v&quot;, err)
+        return
+    }
+    if err := http.NewResponseController(w).Flush(); err != nil {
+        t.Errorf(&quot;flushing partial response: %v&quot;, err)
+        return
+    }
     &lt;-r.Context().Done()
 }))
 </code></pre>
-<p><code>Flush</code> is what makes it honest: without it the headers would sit in the buffer and the client would time out before seeing them, which is the old, already-correct case. Blocking on <code>r.Context().Done()</code> releases the handler when the client gives up, so the test doesn't leak a goroutine or hang server shutdown.</p>
-<p>It runs twice, with and without <code>response_string_match</code>, because the match option changes the read path. Both expect <code>http_response_code</code> 200, <code>result_type</code> <code>timeout</code>, <code>result_code</code> 4, and no <code>content_length</code> or <code>response_string_match</code> field.</p>
-<h2>A fixture that was lying</h2>
-<p>While writing this I changed the test double. <code>fakeClient.Do</code> returned <code>&amp;http.Response{StatusCode: f.statusCode}, f.err</code>, a non-nil response alongside an error. That violates the contract of <code>http.Client.Do</code>: on error, the response is nil. Code that checks the response before the error would behave differently with the fake than in production. The fake now returns <code>nil, f.err</code>, and the unused <code>statusCode</code> field is gone.</p>
-<h2>Trade-offs</h2>
-<p><strong>Classification by cause, not by phase.</strong> The result says what happened (a timeout) but not where. The debug log line distinguishes it, and the field presence gives a coarse signal. Anything finer would need a new tag.</p>
-<p><strong>Behaviour change.</strong> Anyone alerting on <code>body_read_error</code> to catch slow bodies will see those probes move to <code>timeout</code>. That is the intent, but it is a visible change, which is why the README row was rewritten alongside the code.</p>
-<h2>Limitation</h2>
-<p>The result says that a timeout happened, not in which phase. Telling "no headers" from "stalled body" relies on a log line and on whether <code>http_response_code</code> is present. A first-class signal would need a new tag or field, with the same compatibility questions as a new result code.</p>
+<p>Without <code>Flush</code> the headers would sit in the buffer and the client would time out before seeing them, which is the old, already-correct case. Blocking on <code>r.Context().Done()</code> releases the handler when the client gives up. The test runs with and without <code>response_string_match</code> and checks that neither <code>content_length</code> nor <code>response_string_match</code> is reported.</p>
+<p>I also changed <code>fakeClient.Do</code>, which returned a response alongside its error. <code>http.Client</code> only does that when a redirect check fails, so the network-error tests were running against a client that doesn't exist. It now returns <code>nil, f.err</code>.</p>
+<h2><code>response_time</code> still stops at the headers</h2>
+<p>The plugin takes <code>response_time</code> as soon as <code>Do</code> returns. For a stalled body that is the time to the headers, so a probe can report <code>timeout</code> next to a response time of a few milliseconds. I didn't touch that. If you graph <code>response_time</code> to find slow endpoints, this kind won't show up there; look at <code>result</code>.</p>
 </article>
 </main>
 </body>
