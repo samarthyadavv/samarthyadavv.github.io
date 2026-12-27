@@ -289,7 +289,7 @@ html.intro-out #intro canvas{transform:scale(1.05)}
 <a class="skip" href="#main">Skip to content</a>
 <button class="menu-btn" id="menuBtn" aria-expanded="false" aria-controls="overlay">MENU</button>
 <div class="overlay" id="overlay"><nav aria-label="Sections">
-<a href="#top">Home</a><a href="#experience">Experience</a><a href="#evidence">Merged PRs</a><a href="#projects">Projects</a><a href="#skills">Skills</a><a href="#writing">Writing</a><a href="#contact">Contact</a>
+<a href="#top">Home</a><a href="#experience">Experience</a><a href="#features">Features</a><a href="#evidence">Merged PRs</a><a href="#projects">Projects</a><a href="#skills">Skills</a><a href="#writing">Writing</a><a href="#contact">Contact</a>
 </nav></div>
 
 <header class="hero" id="top">
@@ -319,7 +319,55 @@ html.intro-out #intro canvas{transform:scale(1.05)}
 </section>
 <svg class="wave" viewBox="0 0 1440 140" preserveAspectRatio="none" aria-hidden="true" style="background:#0b1418"><path d="M0 70C240 0 480 0 720 40S1200 100 1440 40L1440 140L0 140Z" fill="#000"/></svg>
 
-<section class="s s-black" id="evidence">
+<section class="s s-black" id="features">
+<div class="wrap">
+<div class="center"><p class="label rv">Features</p><h2 class="h-disp rv">What I've <em>shipped</em></h2></div>
+<div class="panel rv" style="margin-top:48px">
+<article class="item proj">
+<div class="head"><h3>ProjectBoard, YSC and ISEF</h3><p class="when">~1.5M combined monthly users</p></div>
+<p class="tech">Go · Vue.js · SQL</p>
+<p class="desc">These and related education products share that audience. I worked on both sides of the stack, in the Vue.js apps and the Go services behind them.</p>
+</article>
+<div class="dec">
+<div><h4>Class access by role</h4><p>Access checks for class owners and group members, covering teacher, student, mentor and judge workflows.</p></div>
+<div><h4>Class management</h4><p>Features for running a class, with in-app and email notifications.</p></div>
+<div><h4>Registration and school search</h4><p>Improvements to how people sign up and find their school.</p></div>
+<div><h4>Admin tools</h4><p>Database-backed features for the administrative side of the products.</p></div>
+</div>
+</div>
+<div class="panel rv" style="margin-top:22px">
+<div class="stack" style="gap:44px">
+<div>
+<article class="item proj">
+<div class="head"><h3>Gitea: GPG keys from LDAP</h3><p class="when">Merged Dec 2026</p></div>
+<p class="tech">Go · LDAP · XORM · OpenPGP</p>
+<p class="desc">Gitea could already import SSH keys from a company directory, but each user had to add GPG keys by hand. I added the LDAP setting, the import at sign-in and the scheduled sync. <a href="https://github.com/go-gitea/gitea/pull/40473" target="_blank" rel="noopener">See pull request #40473</a>.</p>
+</article>
+<div class="dec">
+<div><h4>Two syncs, one user</h4><p>A sign-in and the scheduled sync can hit the same user at once, so a per-user lock covers both.</p></div>
+<div><h4>Only touch LDAP's keys</h4><p>Each imported key records its login source. Keys added by hand are kept, and imported ones can't be deleted from Gitea.</p></div>
+<div><h4>Audit trail</h4><p>Every key the sync adds or removes is written to the audit log.</p></div>
+<div><h4>What review caught</h4><p>PostgreSQL pads an empty key ID with spaces, so my version never refreshed stored keys there. Maintainer silverwind found and fixed it.</p></div>
+</div>
+</div>
+<div>
+<article class="item proj">
+<div class="head"><h3>Gitea: refresh a stale diff</h3><p class="when">Merged Dec 2026</p></div>
+<p class="tech">Go · TypeScript · WebSocket · SharedWorker</p>
+<p class="desc">Reviewers could be reading a diff that had already changed. I added a Refresh button that appears on Files Changed when someone pushes to the pull request. <a href="https://github.com/go-gitea/gitea/pull/40445" target="_blank" rel="noopener">See pull request #40445</a>.</p>
+</article>
+<div class="dec">
+<div><h4>One connection</h4><p>My first version opened a WebSocket for each diff page. I moved it onto the connection Gitea already shares between tabs.</p></div>
+<div><h4>Access checked each time</h4><p>The server checks that you can still read the pull request before it sends an update.</p></div>
+<div><h4>What review changed</h4><p>silverwind turned my pull-request messages into general topic subscriptions. I then reduced them to one subscribe command.</p></div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</section>
+
+<section class="s s-black" id="evidence" style="padding-top:0">
 <div class="wrap">
 <div class="center">
 <h2 class="h-disp rv">Merged <em>Pull Requests</em></h2>
@@ -507,9 +555,8 @@ html.intro-out #intro canvas{transform:scale(1.05)}
           <p class="sub">ProjectBoard and Engineering.com · Remote, Toronto, Canada</p>
           <ul>
             <li>Contributed to Vue.js applications and Go services across ProjectBoard, YSC, ISEF and related products serving approximately 1.5M combined monthly active users.</li>
-            <li>Implemented role-based class access checks for owners and group members across teacher, student, mentor and judge workflows.</li>
-            <li>Built class-management features with in-app and email notifications, and developed database-backed administrative features.</li>
-            <li>Improved registration and school-search workflows, debugged full stack issues, and collaborated with remote QA and product teams.</li>
+            <li>Built class access, class management, notification and admin features. <a href="#features" style="color:var(--fg);border-bottom:1px solid var(--gold)">See what I shipped</a>.</li>
+            <li>Debugged full stack issues and collaborated with remote QA and product teams.</li>
           </ul>
         </article>
         <article class="item">
@@ -584,6 +631,7 @@ html.intro-out #intro canvas{transform:scale(1.05)}
         <div><h3>Backend and data</h3><p>Node.js, FastAPI, Echo, PostgreSQL, MySQL, Redis, gRPC, RabbitMQ</p></div>
         <div><h3>Cloud and AI</h3><p>AWS (EC2, S3), Docker, GitHub Actions, OpenAI API, LLM evaluation</p></div>
         <div><h3>Frontend</h3><p>React, Next.js, Vue.js</p></div>
+<div style="grid-column:1/-1"><h3>Security</h3><p>Role-based access control, LDAP key sync (<a href="https://github.com/go-gitea/gitea/pull/40473" target="_blank" rel="noopener" style="color:var(--fg);border-bottom:1px solid var(--gold)">Gitea</a>), redacting private keys from errors (<a href="https://github.com/StaysUp/agentbus/pull/229" target="_blank" rel="noopener" style="color:var(--fg);border-bottom:1px solid var(--gold)">AgentBus</a>)</p></div>
       </div>
 </div>
 </div>
