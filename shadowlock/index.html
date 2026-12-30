@@ -57,7 +57,7 @@ fieldset input:focus-visible + span { outline: 3px solid var(--report); outline-
 pre { font: 400 13.5px/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 8px; color: var(--soft); }
 .state { font-weight: 600; margin-top: 12px; min-height: 3.1em; }
 .state.stuck { color: var(--stuck); }
-canvas { width: 100%; height: 172px; display: block; }
+canvas { width: 100%; height: 172px; display: block; cursor: pointer; }
 .key { display: flex; flex-wrap: wrap; gap: 6px 24px; border-top: 1px solid var(--rule); padding: 12px 0 0; font-size: 15px; color: var(--soft); list-style: none; }
 .key li { display: flex; align-items: center; gap: 8px; }
 .key i { width: 9px; height: 9px; background: var(--ink); }
@@ -216,6 +216,7 @@ function pick(index) {
   for (const n of LANES) $("sql-" + n).textContent = scene.scripts[n].replace(/^--.*\n/gm, "").replace(" USING btree", "").trim();
   $("key-report").hidden = !scene.slow_query_ms;
   $("key-report").style.display = scene.slow_query_ms ? "" : "none";
+  scene.end_ms = Math.floor(scene.end_ms / 10) * 10;  // the slider moves in steps of 10, and must be able to reach the end
   $("time").max = scene.end_ms;
   stop();
   seek(BEFORE);
@@ -335,9 +336,11 @@ function play() {
   frame = requestAnimationFrame(tick);
 }
 
-$("run").onclick = () => { if (playing) { stop(); label(); } else play(); };
+const toggle = () => { if (playing) { stop(); label(); } else play(); };
+$("run").onclick = toggle;
+for (const n of LANES) $("lane-" + n).onclick = () => data && toggle();
 $("time").oninput = (e) => { stop(); seek(+e.target.value); };
-$("pick").onchange = (e) => pick(+e.target.value);
+$("pick").onchange = (e) => { pick(+e.target.value); play(); };
 addEventListener("resize", () => scene && render());
 
 fetch("recording.json").then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }).then((json) => {
@@ -347,6 +350,7 @@ fetch("recording.json").then((r) => { if (!r.ok) throw new Error(r.status); retu
   $("run").disabled = false;
   pick(0);
   document.fonts?.ready.then(render);
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) play();
 }).catch(() => {
   $("run").textContent = "Couldn't load";
   $("setup").textContent = "The recording didn't load. Reload the page, or see the results on GitHub.";
