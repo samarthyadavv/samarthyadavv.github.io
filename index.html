@@ -75,6 +75,7 @@ section.s{padding:clamp(56px,9vw,120px) 0}
 .pr-detail b{color:inherit;font-weight:500}
 .diag{margin-top:6px;border:1px solid var(--line);border-radius:22px;padding:clamp(10px,2vw,22px);background:rgba(255,255,255,.03)}
 .diag svg{display:block;width:100%;height:auto}
+@media (max-width:640px){.diag.wide{display:none}}
 .diag text{font-family:var(--mono);font-size:13px;fill:var(--fg)}
 .diag .sm{font-size:11.5px;fill:#aab4b6}
 .diag .box{fill:#0b1418;stroke:rgba(255,255,255,.25);stroke-width:1}
@@ -574,6 +575,17 @@ html.intro-out #intro canvas{transform:scale(1.05)}
 <div class="center"><p class="label rv">Projects</p><h2 class="h-disp rv">Things I've <em>built</em></h2></div>
 <div class="panel rv" style="margin-top:48px">
 <div class="stack" style="gap:34px">
+        <article class="item proj">
+          <h3>Shadowlock, a rehearsal for database changes written by AI agents</h3>
+          <p class="tech">Python · PostgreSQL · MCP · Docker · GitHub Actions</p>
+          <p class="desc">Coding agents write migrations that pass every test and can still freeze the app. Shadowlock runs each one on a throwaway database filled with fake rows, under app traffic, and tells the agent how long the app would freeze. <a href="shadowlock/">Play back a real rehearsal</a> or <a href="https://github.com/samarthyadavv/shadowlock">view the code on GitHub</a>.</p>
+        </article><figure class="diag wide"><img src="shadowlock/freeze.svg" width="860" height="470" loading="lazy" style="display:block;width:100%;height:auto;border-radius:10px" alt="Two recorded rehearsals of the same change behind a slow query. As written, the app gets no answers for 4.0 seconds. With a lock timeout, it recovers after 0.5 seconds."></figure><div class="dec">
+<div><h4>Fake rows, real shape</h4><p>Built from table statistics, so no customer data is read.</p></div>
+<div><h4>Fixes that were tested</h4><p>A safer version is suggested only if it passed its own rehearsal.</p></div>
+<div><h4>Untrusted by default</h4><p>The agent's SQL runs without admin rights, and its tools can't change the limits.</p></div>
+<div><h4>Published error</h4><p>In the 8 million row benchmark, estimates ran from 5% too low to 124% too high.</p></div>
+</div>
+
         <article class="item proj">
           <h3>Gauge AI, an LLM evaluation service</h3>
           <p class="tech">Python · FastAPI · SQLAlchemy · PostgreSQL · React</p>

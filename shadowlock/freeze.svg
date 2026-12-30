@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 470" width="860" height="470" role="img" aria-labelledby="t d">
+<title id="t">App queries answered per second while one migration runs</title>
+<desc id="d">Two recorded rehearsals with a 4 second slow query already reading the table. As written, the app gets no answers for 4.0 seconds. With a lock timeout, it recovers after 0.5 seconds.</desc>
+<style>
+text { font-family: system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif; fill: #f3f1ea; }
+.head { font-size: 17px; font-weight: 600; }
+.title { font-size: 14px; font-weight: 600; }
+.big { font-size: 14px; font-weight: 600; }
+.note, .tick { font-size: 12px; fill: #b7c0c2; }
+</style>
+<rect width="100%" height="100%" rx="8" fill="#0b1013"/>
+<text x="56" y="34" class="head">App queries answered per second, while a slow query is already reading the table</text>
+<text x="56" y="76" class="title">As the agent wrote it</text>
+<text x="56" y="94" class="note">ALTER TABLE organizations ADD COLUMN log_retention_days integer</text>
+<line x1="56" x2="836" y1="226.0" y2="226.0" stroke="#2a3134"/>
+<text x="48" y="230.0" class="tick" text-anchor="end">0</text>
+<line x1="56" x2="836" y1="178.0" y2="178.0" stroke="#2a3134"/>
+<text x="48" y="182.0" class="tick" text-anchor="end">100</text>
+<line x1="56" x2="836" y1="130.0" y2="130.0" stroke="#2a3134"/>
+<text x="48" y="134.0" class="tick" text-anchor="end">200</text>
+<polygon points="62.7,226 62.7,130.0 76.2,130.0 89.6,130.0 103.1,130.0 116.5,130.0 130.0,130.0 143.4,130.0 156.9,130.0 170.3,226.0 183.8,226.0 197.2,226.0 210.7,226.0 224.1,226.0 237.6,226.0 251.0,226.0 264.4,226.0 277.9,226.0 291.3,226.0 304.8,226.0 318.2,226.0 331.7,226.0 345.1,226.0 358.6,226.0 372.0,226.0 385.5,226.0 398.9,226.0 412.4,226.0 425.8,226.0 439.3,226.0 452.7,226.0 466.2,226.0 479.6,226.0 493.1,226.0 506.5,226.0 520.0,226.0 533.4,226.0 546.9,226.0 560.3,226.0 573.8,226.0 587.2,226.0 600.7,226.0 614.1,226.0 627.6,226.0 641.0,226.0 654.4,226.0 667.9,226.0 681.3,226.0 694.8,226.0 708.2,125.2 721.7,130.0 735.1,130.0 748.6,130.0 762.0,130.0 775.5,130.0 788.9,130.0 802.4,130.0 815.8,130.0 829.3,130.0 829.3,226" fill="#d8b36e" fill-opacity="0.1"/>
+<polyline points="62.7,130.0 76.2,130.0 89.6,130.0 103.1,130.0 116.5,130.0 130.0,130.0 143.4,130.0 156.9,130.0 170.3,226.0 183.8,226.0 197.2,226.0 210.7,226.0 224.1,226.0 237.6,226.0 251.0,226.0 264.4,226.0 277.9,226.0 291.3,226.0 304.8,226.0 318.2,226.0 331.7,226.0 345.1,226.0 358.6,226.0 372.0,226.0 385.5,226.0 398.9,226.0 412.4,226.0 425.8,226.0 439.3,226.0 452.7,226.0 466.2,226.0 479.6,226.0 493.1,226.0 506.5,226.0 520.0,226.0 533.4,226.0 546.9,226.0 560.3,226.0 573.8,226.0 587.2,226.0 600.7,226.0 614.1,226.0 627.6,226.0 641.0,226.0 654.4,226.0 667.9,226.0 681.3,226.0 694.8,226.0 708.2,125.2 721.7,130.0 735.1,130.0 748.6,130.0 762.0,130.0 775.5,130.0 788.9,130.0 802.4,130.0 815.8,130.0 829.3,130.0" fill="none" stroke="#d8b36e" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<line x1="163.58620689655174" x2="163.58620689655174" y1="102" y2="226" stroke="#b7c0c2" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="432.9753448275863" y="164" class="big" text-anchor="middle">No answers for 4.0 s</text>
+<text x="56" y="268" class="title">The safer version</text>
+<text x="56" y="286" class="note">SET lock_timeout = '500ms', then the same ADD COLUMN</text>
+<line x1="56" x2="836" y1="418.0" y2="418.0" stroke="#2a3134"/>
+<text x="48" y="422.0" class="tick" text-anchor="end">0</text>
+<line x1="56" x2="836" y1="370.0" y2="370.0" stroke="#2a3134"/>
+<text x="48" y="374.0" class="tick" text-anchor="end">100</text>
+<line x1="56" x2="836" y1="322.0" y2="322.0" stroke="#2a3134"/>
+<text x="48" y="326.0" class="tick" text-anchor="end">200</text>
+<polygon points="62.7,418 62.7,322.0 76.2,322.0 89.6,322.0 103.1,322.0 116.5,322.0 130.0,322.0 143.4,322.0 156.9,322.0 170.3,418.0 183.8,418.0 197.2,418.0 210.7,418.0 224.1,418.0 237.6,302.8 251.0,322.0 264.4,322.0 277.9,322.0 291.3,322.0 304.8,322.0 318.2,322.0 331.7,322.0 345.1,322.0 358.6,322.0 372.0,322.0 385.5,322.0 398.9,322.0 412.4,322.0 425.8,322.0 439.3,322.0 452.7,322.0 466.2,322.0 479.6,322.0 493.1,322.0 506.5,322.0 520.0,322.0 533.4,322.0 546.9,322.0 560.3,322.0 573.8,322.0 587.2,322.0 600.7,322.0 614.1,322.0 627.6,322.0 641.0,322.0 654.4,322.0 667.9,322.0 681.3,322.0 694.8,322.0 708.2,322.0 721.7,322.0 735.1,322.0 748.6,322.0 762.0,322.0 775.5,322.0 788.9,322.0 802.4,322.0 815.8,322.0 829.3,322.0 829.3,418" fill="#d8b36e" fill-opacity="0.1"/>
+<polyline points="62.7,322.0 76.2,322.0 89.6,322.0 103.1,322.0 116.5,322.0 130.0,322.0 143.4,322.0 156.9,322.0 170.3,418.0 183.8,418.0 197.2,418.0 210.7,418.0 224.1,418.0 237.6,302.8 251.0,322.0 264.4,322.0 277.9,322.0 291.3,322.0 304.8,322.0 318.2,322.0 331.7,322.0 345.1,322.0 358.6,322.0 372.0,322.0 385.5,322.0 398.9,322.0 412.4,322.0 425.8,322.0 439.3,322.0 452.7,322.0 466.2,322.0 479.6,322.0 493.1,322.0 506.5,322.0 520.0,322.0 533.4,322.0 546.9,322.0 560.3,322.0 573.8,322.0 587.2,322.0 600.7,322.0 614.1,322.0 627.6,322.0 641.0,322.0 654.4,322.0 667.9,322.0 681.3,322.0 694.8,322.0 708.2,322.0 721.7,322.0 735.1,322.0 748.6,322.0 762.0,322.0 775.5,322.0 788.9,322.0 802.4,322.0 815.8,322.0 829.3,322.0" fill="none" stroke="#d8b36e" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<line x1="163.58620689655174" x2="163.58620689655174" y1="294" y2="418" stroke="#b7c0c2" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="244.43758620689658" y="368" class="big">Gives up after 0.5 s, app recovers. Retry later.</text>
+<text x="163.58620689655174" y="438" class="tick" text-anchor="middle">0 s</text>
+<text x="298.0689655172414" y="438" class="tick" text-anchor="middle">1 s</text>
+<text x="432.551724137931" y="438" class="tick" text-anchor="middle">2 s</text>
+<text x="567.0344827586207" y="438" class="tick" text-anchor="middle">3 s</text>
+<text x="701.5172413793103" y="438" class="tick" text-anchor="middle">4 s</text>
+<text x="836.0" y="438" class="tick" text-anchor="middle">5 s</text>
+<text x="56" y="458" class="note">Seconds since the migration started. Recorded by docs/draw_freeze.py with test traffic of 200 queries a second.</text>
+</svg>
